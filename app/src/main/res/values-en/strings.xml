@@ -220,4 +220,6 @@
     <string name="notification_action_restart">Restart</string>
     <string name="notification_action_logs">Log</string>
     <string name="notification_action_channel">Switch channel</string>
+    <string name="language_save">Save language</string>
+    <string name="language_saved">Language saved</string>
 </resources>

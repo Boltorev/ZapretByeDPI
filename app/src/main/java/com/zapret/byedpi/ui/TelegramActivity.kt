@@ -19,6 +19,9 @@ import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 
 class TelegramActivity : AppCompatActivity() {
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(com.zapret.byedpi.core.LocaleManager.wrap(newBase))
+    }
 
     private lateinit var binding: ActivityTelegramBinding
 

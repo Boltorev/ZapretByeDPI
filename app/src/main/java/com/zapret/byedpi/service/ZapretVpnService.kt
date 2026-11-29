@@ -56,6 +56,9 @@ import java.util.concurrent.atomic.AtomicBoolean
  * чтобы не блокировать main thread (ожидание SOCKS-порта, остановка процесса).
  */
 class ZapretVpnService : VpnService() {
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(com.zapret.byedpi.core.LocaleManager.wrap(newBase))
+    }
 
     companion object {
         const val ACTION_START = "com.zapret.byedpi.action.START"

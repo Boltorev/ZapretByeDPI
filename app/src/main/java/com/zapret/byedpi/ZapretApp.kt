@@ -24,8 +24,9 @@ class ZapretApp : Application() {
         super.onCreate()
 
         Prefs.init(this)
-        // Язык интерфейса: по умолчанию системный, но выбор пользователя важнее.
-        LocaleManager.apply()
+        // Язык применяется в attachBaseContext каждой активности и службы;
+        // здесь только убираем настройки AppCompat от прошлых версий.
+        LocaleManager.resetLegacyOnce()
         NotificationHelper.createChannel(this)
 
         // Показываем в UI сохранённый пресет ещё до запуска службы.

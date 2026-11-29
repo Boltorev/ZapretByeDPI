@@ -112,11 +112,45 @@
                         android:textColor="@color/text_secondary"
                         android:textSize="13sp" />
 
-                    <Spinner
-                        android:id="@+id/spLanguage"
+                    <RadioGroup
+                        android:id="@+id/rgLanguage"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="10dp" />
+                        android:layout_marginTop="8dp"
+                        android:orientation="vertical">
+
+                        <RadioButton
+                            android:id="@+id/rbLangSystem"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="@string/language_system" />
+
+                        <RadioButton
+                            android:id="@+id/rbLangRu"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="@string/language_ru" />
+
+                        <RadioButton
+                            android:id="@+id/rbLangEn"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="@string/language_en" />
+
+                        <RadioButton
+                            android:id="@+id/rbLangZh"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="@string/language_zh" />
+                    </RadioGroup>
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnLanguageSave"
+                        style="@style/Widget.Material3.Button.TonalButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:text="@string/language_save" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 

@@ -26,6 +26,9 @@ import kotlinx.coroutines.withContext
  * после перезагрузки — VPN, Telegram-прокси или и то и другое.
  */
 class SettingsActivity : AppCompatActivity() {
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(com.zapret.byedpi.core.LocaleManager.wrap(newBase))
+    }
 
     private lateinit var binding: ActivitySettingsBinding
 
@@ -62,7 +65,7 @@ class SettingsActivity : AppCompatActivity() {
             startActivity(Intent(this, DomainListActivity::class.java))
         }
 
-        setupLanguageSpinner()
+        setupLanguageSection()
 
         // Автозапуск: сохраняем сразу, отдельной кнопки не нужно.
         binding.swAutostartVpn.isChecked = Autostart.vpnEnabled()
@@ -130,48 +133,30 @@ class SettingsActivity : AppCompatActivity() {
     companion object {
         private const val TAG = "Settings"
     }
-    /** Выбор языка: «как в системе», русский, английский, китайский. */
-    private fun setupLanguageSpinner() {
-        val tags = LocaleManager.supported
-        val labels = tags.map { tag ->
-            when (tag) {
-                LocaleManager.SYSTEM -> getString(R.string.language_system)
-                LocaleManager.RUSSIAN -> getString(R.string.language_ru)
-                LocaleManager.ENGLISH -> getString(R.string.language_en)
-                LocaleManager.CHINESE -> getString(R.string.language_zh)
-                else -> tag
+    /** Язык интерфейса: «как в системе», русский, английский, китайский. */
+    private fun setupLanguageSection() {
+        val current = LocaleManager.current()
+        when (current) {
+            LocaleManager.RUSSIAN -> binding.rbLangRu.isChecked = true
+            LocaleManager.ENGLISH -> binding.rbLangEn.isChecked = true
+            LocaleManager.CHINESE -> binding.rbLangZh.isChecked = true
+            else -> binding.rbLangSystem.isChecked = true
+        }
+
+        binding.btnLanguageSave.setOnClickListener {
+            val tag = when {
+                binding.rbLangRu.isChecked -> LocaleManager.RUSSIAN
+                binding.rbLangEn.isChecked -> LocaleManager.ENGLISH
+                binding.rbLangZh.isChecked -> LocaleManager.CHINESE
+                else -> LocaleManager.SYSTEM
+            }
+            val changed = tag != current
+            LocaleManager.set(tag)
+            Toast.makeText(this, R.string.language_saved, Toast.LENGTH_SHORT).show()
+            if (changed) {
+                // Пересоздаём экран: attachBaseContext применит новую локаль.
+                recreate()
             }
         }
-        val adapter = android.widget.ArrayAdapter(
-            this,
-            android.R.layout.simple_spinner_item,
-            labels
-        )
-        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
-        binding.spLanguage.adapter = adapter
-
-        val currentIndex = tags.indexOf(LocaleManager.current()).coerceAtLeast(0)
-        binding.spLanguage.setSelection(currentIndex, false)
-
-        binding.spLanguage.onItemSelectedListener =
-            object : android.widget.AdapterView.OnItemSelectedListener {
-                private var first = true
-
-                override fun onItemSelected(
-                    parent: android.widget.AdapterView<*>?,
-                    view: android.view.View?,
-                    position: Int,
-                    id: Long
-                ) {
-                    // Первый вызов приходит сразу после setSelection — пропускаем,
-                    // иначе приложение пересоздастся при каждом открытии настроек.
-                    if (first) { first = false; return }
-                    if (position == currentIndex) return
-                    LocaleManager.set(this@SettingsActivity, tags[position])
-                    recreate()
-                }
-
-                override fun onNothingSelected(parent: android.widget.AdapterView<*>?) = Unit
-            }
     }
 }

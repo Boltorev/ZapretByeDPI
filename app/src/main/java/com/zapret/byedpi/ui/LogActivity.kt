@@ -26,6 +26,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class LogActivity : AppCompatActivity() {
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(com.zapret.byedpi.core.LocaleManager.wrap(newBase))
+    }
 
     private lateinit var binding: ActivityLogBinding
     private val adapter = LogLineAdapter()

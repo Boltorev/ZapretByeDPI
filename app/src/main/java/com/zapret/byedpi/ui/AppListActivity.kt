@@ -18,6 +18,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class AppListActivity : AppCompatActivity() {
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(com.zapret.byedpi.core.LocaleManager.wrap(newBase))
+    }
 
     private lateinit var binding: ActivityAppListBinding
     private lateinit var adapter: AppListAdapter

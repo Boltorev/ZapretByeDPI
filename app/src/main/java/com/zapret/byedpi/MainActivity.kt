@@ -58,6 +58,9 @@ import kotlinx.coroutines.withContext
  * показывает состояние и отправляет команды через VpnController.
  */
 class MainActivity : AppCompatActivity() {
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(com.zapret.byedpi.core.LocaleManager.wrap(newBase))
+    }
 
     companion object {
         private const val TAG = "MainActivity"

@@ -225,4 +225,6 @@
     <string name="notification_action_restart">Перезапустить</string>
     <string name="notification_action_logs">Журнал</string>
     <string name="notification_action_channel">Сменить канал</string>
+    <string name="language_save">Сохранить язык</string>
+    <string name="language_saved">Язык сохранён</string>
 </resources>

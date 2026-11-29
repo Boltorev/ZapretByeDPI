@@ -25,6 +25,9 @@ import java.net.Socket
 import kotlin.concurrent.thread
 
 class TelegramProxyService : Service() {
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(com.zapret.byedpi.core.LocaleManager.wrap(newBase))
+    }
 
     companion object {
         const val ACTION_START = "com.zapret.byedpi.telegram.START"
