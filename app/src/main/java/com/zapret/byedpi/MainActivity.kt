@@ -40,6 +40,7 @@ import com.zapret.byedpi.util.LogExporter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -454,27 +455,59 @@ class MainActivity : AppCompatActivity() {
      * «Проверить обход»: сеть, VPN, прокси, реальные запросы и фон.
      * Результат показываем диалогом, оттуда можно скопировать.
      */
+    /** Текущая проверка обхода: диалог и Job — чтобы её можно было отменить. */
+    private var checkupJob: Job? = null
+    private var checkupDialog: AlertDialog? = null
+
+    /**
+     * «Проверить обход»: сеть, VPN, прокси, реальные запросы и фон.
+     * Диалог с прогрессом можно закрыть или отменить — проверка прервётся.
+     */
     private fun runCheckup() {
-        val progress = android.app.ProgressDialog.show(
-            this,
-            getString(R.string.checkup_title),
-            getString(R.string.checkup_running),
-            true,
-            false
-        )
-        lifecycleScope.launch {
+        if (checkupJob?.isActive == true) return
+
+        val content = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            val pad = (20 * resources.displayMetrics.density).toInt()
+            setPadding(pad, pad, pad, pad)
+        }
+        content.addView(android.widget.ProgressBar(this).apply { isIndeterminate = true })
+        content.addView(android.widget.TextView(this).apply {
+            text = getString(R.string.checkup_running)
+            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_secondary))
+            val pad = (8 * resources.displayMetrics.density).toInt()
+            setPadding(0, pad, 0, 0)
+        })
+
+        checkupDialog = AlertDialog.Builder(this)
+            .setTitle(R.string.checkup_title)
+            .setView(content)
+            .setNegativeButton(R.string.checkup_cancel) { _, _ ->
+                checkupJob?.cancel()
+                AppLog.i(TAG, "Проверка обхода отменена пользователем")
+            }
+            .setOnCancelListener {
+                checkupJob?.cancel()
+                AppLog.i(TAG, "Проверка обхода отменена пользователем")
+            }
+            .show()
+
+        checkupJob = lifecycleScope.launch {
             val result = try {
                 CheckupRunner.run(this@MainActivity)
+            } catch (c: kotlinx.coroutines.CancellationException) {
+                AppLog.i(TAG, "Проверка обхода прервана")
+                null
             } catch (t: Throwable) {
                 AppLog.e(TAG, "Проверка обхода упала: ${t.message}", t)
                 null
             } finally {
-                progress.dismiss()
+                checkupDialog?.dismiss()
+                checkupDialog = null
+                checkupJob = null
             }
-            if (result == null) {
-                Toast.makeText(this@MainActivity, R.string.checkup_fail, Toast.LENGTH_LONG).show()
-                return@launch
-            }
+            if (result == null) return@launch
+
             val text = buildString {
                 appendLine(result.verdict)
                 appendLine()

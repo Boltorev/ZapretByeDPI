@@ -11,6 +11,7 @@ import androidx.lifecycle.lifecycleScope
 import com.zapret.byedpi.R
 import com.zapret.byedpi.core.AppLog
 import com.zapret.byedpi.core.Autostart
+import com.zapret.byedpi.core.LocaleManager
 import com.zapret.byedpi.core.SettingsBackup
 import com.zapret.byedpi.databinding.ActivitySettingsBinding
 import com.zapret.byedpi.service.VpnController
@@ -60,6 +61,8 @@ class SettingsActivity : AppCompatActivity() {
         binding.btnDomains.setOnClickListener {
             startActivity(Intent(this, DomainListActivity::class.java))
         }
+
+        setupLanguageSpinner()
 
         // Автозапуск: сохраняем сразу, отдельной кнопки не нужно.
         binding.swAutostartVpn.isChecked = Autostart.vpnEnabled()
@@ -126,5 +129,49 @@ class SettingsActivity : AppCompatActivity() {
 
     companion object {
         private const val TAG = "Settings"
+    }
+    /** Выбор языка: «как в системе», русский, английский, китайский. */
+    private fun setupLanguageSpinner() {
+        val tags = LocaleManager.supported
+        val labels = tags.map { tag ->
+            when (tag) {
+                LocaleManager.SYSTEM -> getString(R.string.language_system)
+                LocaleManager.RUSSIAN -> getString(R.string.language_ru)
+                LocaleManager.ENGLISH -> getString(R.string.language_en)
+                LocaleManager.CHINESE -> getString(R.string.language_zh)
+                else -> tag
+            }
+        }
+        val adapter = android.widget.ArrayAdapter(
+            this,
+            android.R.layout.simple_spinner_item,
+            labels
+        )
+        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        binding.spLanguage.adapter = adapter
+
+        val currentIndex = tags.indexOf(LocaleManager.current()).coerceAtLeast(0)
+        binding.spLanguage.setSelection(currentIndex, false)
+
+        binding.spLanguage.onItemSelectedListener =
+            object : android.widget.AdapterView.OnItemSelectedListener {
+                private var first = true
+
+                override fun onItemSelected(
+                    parent: android.widget.AdapterView<*>?,
+                    view: android.view.View?,
+                    position: Int,
+                    id: Long
+                ) {
+                    // Первый вызов приходит сразу после setSelection — пропускаем,
+                    // иначе приложение пересоздастся при каждом открытии настроек.
+                    if (first) { first = false; return }
+                    if (position == currentIndex) return
+                    LocaleManager.set(this@SettingsActivity, tags[position])
+                    recreate()
+                }
+
+                override fun onNothingSelected(parent: android.widget.AdapterView<*>?) = Unit
+            }
     }
 }

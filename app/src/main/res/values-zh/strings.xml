@@ -1,0 +1,224 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 通用 -->
+    <string name="app_name">ByeDPI Zapret</string>
+    <string name="app_subtitle">Android 上的 DPI 绕过 · ByeDPI 引擎</string>
+
+    <string name="value_none">—</string>
+    <string name="value_zero">0</string>
+    <string name="number_format">%1$d</string>
+
+    <!-- 电源按钮 -->
+    <string name="power_button_description_off">开启 VPN</string>
+    <string name="power_button_description_on">关闭 VPN</string>
+    <string name="power_label_off">已关闭</string>
+    <string name="power_label_starting">启动中…</string>
+    <string name="power_label_running">运行中</string>
+    <string name="power_label_stopping">停止中…</string>
+    <string name="power_label_error">错误</string>
+    <string name="power_hint_off">点击开启 VPN</string>
+    <string name="power_hint_starting">正在测试策略并创建隧道…</string>
+    <string name="power_hint_running">VPN 已开启 · 流量经过 ByeDPI</string>
+    <string name="power_hint_stopping">正在关闭隧道…</string>
+    <string name="power_hint_error">无法启动 VPN，详情见日志。</string>
+
+    <!-- 状态卡片 -->
+    <string name="state_card_title">状态</string>
+    <string name="state_vpn">VPN</string>
+    <string name="state_tun">TUN 接口</string>
+    <string name="state_engine">引擎</string>
+    <string name="state_socks">SOCKS5</string>
+    <string name="state_traffic">流量</string>
+    <string name="state_preset">预设</string>
+    <string name="state_rotations">切换次数</string>
+    <string name="state_uptime">运行时间</string>
+    <string name="state_value_stopped">已停止</string>
+    <string name="state_value_starting">启动中…</string>
+    <string name="state_value_running">运行中</string>
+    <string name="state_value_stopping">停止中…</string>
+    <string name="state_value_error">错误</string>
+
+    <string name="traffic_format">↓ %1$s · ↑ %2$s</string>
+
+    <!-- 日志 -->
+    <string name="log_title">日志</string>
+    <string name="log_clear">清空</string>
+    <string name="log_export">下载</string>
+    <string name="log_export_success">日志已保存</string>
+    <string name="log_export_error">无法保存日志</string>
+    <string name="log_empty">暂无事件</string>
+
+    <!-- 版本与更新 -->
+    <string name="version_label">版本 %1$s</string>
+    <string name="update_available">有新版本 %1$s — 点击更新</string>
+
+    <string name="footer">ByeDPI 0.17.3 · hev 2.20.0 · TG WS 代理</string>
+
+    <!-- 前台服务通知 -->
+    <string name="notification_channel_name">VPN 状态</string>
+    <string name="notification_channel_description">关于 VPN 隧道的常驻通知</string>
+    <string name="notification_text_starting">正在创建 VPN 隧道…</string>
+    <string name="notification_text_running">VPN 已开启 · 预设 %1$s</string>
+    <string name="notification_text_error">错误：%1$s</string>
+    <string name="notification_action_stop">停止</string>
+
+    <!-- 问题通知 -->
+    <string name="problem_channel_name">VPN 问题</string>
+    <string name="problem_channel_description">错误与故障消息</string>
+    <string name="problem_title">出现问题</string>
+    <string name="event_strategy_changed">策略：%1$s · 方案 %2$d</string>
+    <string name="event_network_restarted">网络变化后已重启</string>
+    <string name="telegram_no_clients">Telegram 没有连接代理 — 请确认已在 Telegram 中添加该代理</string>
+    <string name="telegram_port_dead">代理未监听端口 %1$d</string>
+    <string name="telegram_cf_switched">Cloudflare 通道已切换，代理已重启</string>
+
+    <!-- 错误与权限 -->
+    <string name="vpn_permission_denied">没有 VPN 权限无法创建隧道。</string>
+    <string name="vpn_prepare_error">无法请求 VPN 权限：%1$s</string>
+
+    <!-- 设置 -->
+    <string name="settings_title">设置</string>
+    <string name="settings_subtitle">应用与域名</string>
+    <string name="apps_title">应用</string>
+    <string name="domains_title">域名</string>
+    <string name="log_open">打开</string>
+
+    <string name="app_list_title">VPN 中的应用</string>
+    <string name="app_list_subtitle">哪些应用经过隧道</string>
+    <string name="app_list_search">搜索应用…</string>
+    <string name="app_mode_all">所有应用</string>
+    <string name="app_mode_only">仅选中的应用</string>
+    <string name="app_mode_except">除选中的应用外全部</string>
+    <string name="app_list_save">保存</string>
+    <string name="app_list_saved">规则已保存</string>
+    <string name="app_list_restart">规则将在 VPN 重启后生效</string>
+    <string name="app_list_only_empty">「仅选中的应用」模式请至少选择一个应用</string>
+    <string name="app_list_count">已选：%1$d · 共：%2$d</string>
+    <string name="app_list_loading">正在加载应用…</string>
+    <string name="app_list_empty">未找到应用</string>
+
+    <string name="domains_title_full">自定义域名</string>
+    <string name="domains_subtitle">每行一个域名。即使不是 YouTube 或 Discord，这些域名也会使用首字节拆分。</string>
+    <string name="domains_hint">example.com\nsub.example.org</string>
+    <string name="domains_save">保存</string>
+    <string name="domains_saved">已保存域名：%1$d</string>
+    <string name="domains_example">示例</string>
+    <string name="domains_clear">清空</string>
+    <string name="domains_count">域名数：%1$d</string>
+    <string name="domains_restart">列表将在 VPN 重启后生效</string>
+    <string name="vpn_restarting">正在重启 VPN…</string>
+
+    <string name="log_title_full">日志</string>
+    <string name="log_search">搜索日志…</string>
+    <string name="log_level_all">所有级别</string>
+    <string name="log_level_debug">DEBUG</string>
+    <string name="log_level_info">INFO</string>
+    <string name="log_level_warn">WARN</string>
+    <string name="log_level_error">ERROR</string>
+    <string name="log_copy">复制</string>
+    <string name="log_copied">日志已复制</string>
+    <string name="log_clear_confirm">清空日志？</string>
+    <string name="log_count">记录：%1$d / %2$d</string>
+    <string name="log_empty_filter">没有符合筛选的记录</string>
+
+    <!-- Telegram WS 代理 -->
+    <string name="telegram_title">Telegram WS 代理</string>
+    <string name="telegram_state_label">状态</string>
+    <string name="telegram_cf">Cloudflare fallback</string>
+    <string name="telegram_cf_hint">如果延迟较高，请关闭 fallback 并重启代理。如果 Telegram 无法连接，请重新开启。</string>
+    <string name="telegram_cf_changed">请重启代理以生效</string>
+    <string name="telegram_subtitle">本地 MTProto → WebSocket。仅作用于本设备的 Telegram。</string>
+    <string name="telegram_start">启动</string>
+    <string name="telegram_stop">停止</string>
+    <string name="telegram_apply">在 Telegram 中应用</string>
+    <string name="telegram_copy">复制链接</string>
+    <string name="telegram_status_off">已停止</string>
+    <string name="telegram_status_starting">启动中…</string>
+    <string name="telegram_status_running">运行于 127.0.0.1:%1$d</string>
+    <string name="telegram_status_error">错误：%1$s</string>
+    <string name="telegram_secret">密钥：%1$s</string>
+    <string name="telegram_not_running">请先启动 WS 代理</string>
+    <string name="telegram_link_copied">链接已复制</string>
+    <string name="telegram_starting">正在启动 Telegram WS 代理…</string>
+    <string name="telegram_running">127.0.0.1:%1$d</string>
+    <string name="telegram_error">错误：%1$s</string>
+    <string name="telegram_error_native">当前 ABI 没有 libtgwsproxy</string>
+    <string name="telegram_channel_name">Telegram WS 代理</string>
+    <string name="telegram_channel_label">通道</string>
+    <string name="telegram_channel_tls">Cloudflare TLS 443</string>
+    <string name="telegram_channel_http">Cloudflare HTTP 80</string>
+    <string name="telegram_channel_direct">直接通过 WS</string>
+    <string name="telegram_channel_tls_short">TLS 443</string>
+    <string name="telegram_channel_http_short">HTTP 80</string>
+    <string name="telegram_channel_unknown">当前：尚未选择通道</string>
+    <string name="telegram_channel_current">当前：%1$s</string>
+    <string name="telegram_channel_probing">当前：%1$s · 正在选择通道…</string>
+    <string name="telegram_channel_switched">已切换到 %1$s，代理已重启</string>
+    <string name="telegram_channel_applied">已为当前网络选择通道</string>
+    <string name="telegram_channel_auto_hint">通道会按网络自动选择：移动数据通常使用 TLS 443，家庭 Wi-Fi 通常使用 HTTP 80。如果通道停止传输数据，应用会自动切到另一个。手动选择会按网络记住。</string>
+    <string name="telegram_running_channel">127.0.0.1:%1$d · %2$s</string>
+    <string name="telegram_channel_description">本地 Telegram MTProto 代理</string>
+    <string name="telegram_hint">点击「在 Telegram 中应用」并确认代理。若 Telegram 未打开，请复制链接手动添加：设置 → 数据和存储 → 代理。</string>
+
+    <!-- 底部导航 -->
+    <string name="nav_home">主页</string>
+    <string name="nav_telegram">Telegram</string>
+    <string name="nav_settings">设置</string>
+    <string name="nav_logs">日志</string>
+
+    <!-- 快捷设置磁贴 -->
+    <string name="tile_vpn_label">DPI 绕过</string>
+    <string name="tile_vpn_state_on">绕过已开启</string>
+    <string name="tile_vpn_state_off">绕过已关闭</string>
+    <string name="tile_proxy_label">TG 代理</string>
+    <string name="tile_proxy_state_on">代理已开启</string>
+    <string name="tile_proxy_state_off">代理已关闭</string>
+
+    <!-- 语言 -->
+    <string name="language_title">语言</string>
+    <string name="language_hint">默认跟随系统语言，也可以在这里强制选择。</string>
+    <string name="language_system">跟随系统</string>
+    <string name="language_ru">Русский</string>
+    <string name="language_en">English</string>
+    <string name="language_zh">中文</string>
+    <string name="checkup_cancel">取消</string>
+
+    <!-- 自启动 -->
+    <string name="autostart_title">自启动</string>
+    <string name="autostart_hint">开机后要启动什么。默认全部关闭 — 只开启你需要的。</string>
+    <string name="autostart_vpn">开机启动绕过（VPN）</string>
+    <string name="autostart_proxy">开机启动 Telegram 代理</string>
+    <string name="autostart_vpn_failed">自启动：没有 VPN 权限。请打开应用并手动开启一次绕过。</string>
+    <string name="autostart_proxy_failed">自启动：无法启动 Telegram 代理</string>
+
+    <!-- 备份 -->
+    <string name="backup_title">备份</string>
+    <string name="backup_hint">预设、应用规则、自定义域名和 Telegram 设置都保存在一个文件里。换手机时很方便。</string>
+    <string name="backup_export">保存到文件</string>
+    <string name="backup_import">从文件加载</string>
+    <string name="backup_export_ok">设置已保存</string>
+    <string name="backup_export_fail">无法保存设置</string>
+    <string name="backup_import_ok">设置已加载</string>
+    <string name="backup_import_fail">文件不合适或已损坏</string>
+    <string name="backup_import_confirm">用文件内容替换当前设置？自定义域名也会被替换。</string>
+
+    <!-- 检查绕过 -->
+    <string name="checkup_title">检查绕过</string>
+    <string name="checkup_hint">检查网络、VPN、Telegram 代理，并打开测试网站。只需几秒。</string>
+    <string name="checkup_button">检查绕过</string>
+    <string name="checkup_running">正在检查网络和网站…</string>
+    <string name="checkup_copy">复制</string>
+    <string name="checkup_copied">报告已复制</string>
+    <string name="checkup_ok">绕过工作正常</string>
+    <string name="checkup_fail">无法完成检查</string>
+
+    <!-- 电池优化 -->
+    <string name="battery_title">后台运行</string>
+    <string name="battery_hint">系统限制了后台运行：绕过可能会自行关闭。请允许应用忽略电池优化。</string>
+    <string name="battery_button">允许后台运行</string>
+
+    <!-- 通知按钮 -->
+    <string name="notification_action_restart">重启</string>
+    <string name="notification_action_logs">日志</string>
+    <string name="notification_action_channel">切换通道</string>
+</resources>

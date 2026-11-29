@@ -208,6 +208,14 @@
     <string name="battery_hint">The system limits background work: the bypass may turn off by itself. Allow the app to run without battery optimization.</string>
     <string name="battery_button">Allow background work</string>
 
+    <!-- Language -->
+    <string name="language_title">LANGUAGE</string>
+    <string name="language_hint">System language by default. You can force a language here.</string>
+    <string name="language_system">System default</string>
+    <string name="language_ru">Русский</string>
+    <string name="language_en">English</string>
+    <string name="language_zh">中文</string>
+    <string name="checkup_cancel">Cancel</string>
     <!-- Notification actions -->
     <string name="notification_action_restart">Restart</string>
     <string name="notification_action_logs">Log</string>

@@ -3,6 +3,7 @@ package com.zapret.byedpi
 import android.app.Application
 import com.zapret.byedpi.core.AppLog
 import com.zapret.byedpi.core.EngineConfig
+import com.zapret.byedpi.core.LocaleManager
 import com.zapret.byedpi.core.Prefs
 import com.zapret.byedpi.core.VpnRuntime
 import com.zapret.byedpi.util.NotificationHelper
@@ -23,6 +24,8 @@ class ZapretApp : Application() {
         super.onCreate()
 
         Prefs.init(this)
+        // Язык интерфейса: по умолчанию системный, но выбор пользователя важнее.
+        LocaleManager.apply()
         NotificationHelper.createChannel(this)
 
         // Показываем в UI сохранённый пресет ещё до запуска службы.

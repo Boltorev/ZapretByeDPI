@@ -213,6 +213,14 @@
     <string name="battery_hint">Система ограничивает работу приложения в фоне: обход может отключаться сам. Разрешите работу без оптимизации батареи.</string>
     <string name="battery_button">Разрешить работу в фоне</string>
 
+    <!-- Язык -->
+    <string name="language_title">ЯЗЫК</string>
+    <string name="language_hint">По умолчанию — язык системы. Можно выбрать принудительно.</string>
+    <string name="language_system">Как в системе</string>
+    <string name="language_ru">Русский</string>
+    <string name="language_en">English</string>
+    <string name="language_zh">中文</string>
+    <string name="checkup_cancel">Отменить</string>
     <!-- Действия в уведомлении -->
     <string name="notification_action_restart">Перезапустить</string>
     <string name="notification_action_logs">Журнал</string>

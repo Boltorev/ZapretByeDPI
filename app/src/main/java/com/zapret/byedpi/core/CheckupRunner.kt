@@ -6,6 +6,8 @@ import com.zapret.byedpi.telegram.TelegramPrefs
 import com.zapret.byedpi.telegram.TelegramRuntime
 import com.zapret.byedpi.util.PowerHelper
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import kotlin.coroutines.coroutineContext
 import kotlinx.coroutines.withContext
 import java.net.HttpURLConnection
 import java.net.InetSocketAddress
@@ -42,6 +44,7 @@ object CheckupRunner {
         val lines = mutableListOf<Line>()
         var healthy = true
 
+        coroutineContext.ensureActive()
         // 1. Сеть и DNS.
         val net = NetworkDiagnostics.check(context)
         val netOk = net.network != "none"
@@ -53,6 +56,7 @@ object CheckupRunner {
             return@withContext Result(lines, "Нет подключения к интернету — проверьте Wi-Fi или мобильные данные.", false)
         }
 
+        coroutineContext.ensureActive()
         // 2. VPN.
         val vpn = VpnRuntime.state.value
         val vpnRunning = vpn.phase == VpnPhase.RUNNING
@@ -67,6 +71,7 @@ object CheckupRunner {
         )
         if (!vpnRunning) healthy = false
 
+        coroutineContext.ensureActive()
         // 3. Telegram-прокси, если он включён.
         val tg = TelegramRuntime.state.value
         if (tg.phase == TelegramPhase.RUNNING) {
@@ -80,8 +85,10 @@ object CheckupRunner {
             if (!listening) healthy = false
         }
 
+        coroutineContext.ensureActive()
         // 4. Реальные запросы. Идём с таймаутом 6 секунд на цель.
         for (target in targets) {
+            coroutineContext.ensureActive()
             val started = System.currentTimeMillis()
             val code = httpCode(target.url)
             val spent = System.currentTimeMillis() - started
@@ -94,6 +101,7 @@ object CheckupRunner {
             )
         }
 
+        coroutineContext.ensureActive()
         // 5. Батарея.
         val battery = PowerHelper.isIgnoringBatteryOptimizations(context)
         lines += Line(
