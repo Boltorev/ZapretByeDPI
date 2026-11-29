@@ -75,4 +75,25 @@ object LocaleManager {
 
     private const val KEY_LEGACY_RESET = "locale_legacy_reset"
     private const val TAG = "Locale"
+    /**
+     * Проверяет, совпадает ли локаль уже открытой активности с выбранной,
+     * и пересоздаёт её при расхождении.
+     *
+     * Нужно потому, что смена языка в настройках пересоздаёт только экран
+     * настроек: главный экран остаётся в back stack со старой локалью и
+     * обновляется лишь при следующем открытии.
+     */
+    fun applyIfNeeded(activity: android.app.Activity) {
+        val want = current()
+        val applied = activity.resources.configuration.locales[0].language
+        val expected = if (want == SYSTEM) {
+            Locale.getDefault().language
+        } else {
+            want
+        }
+        if (applied != expected) {
+            AppLog.i(TAG, "Локаль экрана ($applied) не совпадает с выбранной ($expected) — пересоздаём")
+            activity.recreate()
+        }
+    }
 }

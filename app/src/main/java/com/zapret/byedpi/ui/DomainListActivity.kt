@@ -96,4 +96,8 @@ class DomainListActivity : AppCompatActivity() {
             finish()
         }
     }
+    override fun onResume() {
+        super.onResume()
+        com.zapret.byedpi.core.LocaleManager.applyIfNeeded(this)
+    }
 }

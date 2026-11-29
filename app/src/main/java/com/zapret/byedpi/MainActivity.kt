@@ -207,6 +207,7 @@ class MainActivity : AppCompatActivity() {
      */
     override fun onResume() {
         super.onResume()
+        com.zapret.byedpi.core.LocaleManager.applyIfNeeded(this)
         binding.bottomNav.selectedItemId = R.id.nav_home
         // Вернулись в приложение — заодно проверим, не вышло ли обновление.
         UpdateChecker.refresh(this)

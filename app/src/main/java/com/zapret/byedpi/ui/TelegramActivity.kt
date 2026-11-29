@@ -79,6 +79,7 @@ class TelegramActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        com.zapret.byedpi.core.LocaleManager.applyIfNeeded(this)
         binding.bottomNav.selectedItemId = R.id.nav_telegram
     }
 
