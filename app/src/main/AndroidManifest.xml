@@ -13,6 +13,12 @@
     <!-- Android 13+: разрешение на показ уведомления в шторке. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <!-- Автозапуск после перезагрузки (по желанию пользователя). -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
+    <!-- Просьба не душить фон оптимизацией батареи. -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+
     <!-- Этап 4: видимость установленных приложений для Per-App VPN. -->
     <queries>
         <intent>
@@ -100,6 +106,39 @@
                 android:value="vpn_tunnel" />
         </service>
 
+
+        <!-- Плитки в шторке быстрых настроек: обход и Telegram-прокси. -->
+        <service
+            android:name=".service.VpnTileService"
+            android:exported="true"
+            android:label="@string/tile_vpn_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <service
+            android:name=".telegram.ProxyTileService"
+            android:exported="true"
+            android:label="@string/tile_proxy_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <!-- Автозапуск после перезагрузки и после обновления приложения. -->
+        <receiver
+            android:name=".service.BootReceiver"
+            android:enabled="true"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
     </application>
 
 </manifest>

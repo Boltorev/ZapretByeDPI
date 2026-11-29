@@ -20,6 +20,12 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.zapret.byedpi.core.AppLog
+import com.zapret.byedpi.core.CheckupRunner
+import com.zapret.byedpi.util.PowerHelper
+import androidx.appcompat.app.AlertDialog
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import com.zapret.byedpi.core.EngineConfig
 import com.zapret.byedpi.core.LogEntry
 import com.zapret.byedpi.core.UpdateChecker
@@ -141,6 +147,9 @@ class MainActivity : AppCompatActivity() {
             AppLog.clear()
             AppLog.i(TAG, "Журнал очищен")
         }
+        binding.btnBatteryFix.setOnClickListener { PowerHelper.requestIgnore(this) }
+
+        binding.btnCheckup.setOnClickListener { runCheckup() }
 
         // Первичная отрисовка до подписки на Flow — чтобы не было мигания.
         currentState = VpnRuntime.state.value
@@ -433,6 +442,58 @@ class MainActivity : AppCompatActivity() {
             getString(R.string.log_empty)
         } else {
             visible.joinToString(separator = "\n") { it.toDisplayLine() }
+        }
+    }
+    /** Баннер «система душит фон» показываем только когда это действительно так. */
+    private fun refreshBatteryBanner() {
+        val ok = PowerHelper.isIgnoringBatteryOptimizations(this)
+        binding.cardBattery.visibility = if (ok) View.GONE else View.VISIBLE
+    }
+
+    /**
+     * «Проверить обход»: сеть, VPN, прокси, реальные запросы и фон.
+     * Результат показываем диалогом, оттуда можно скопировать.
+     */
+    private fun runCheckup() {
+        val progress = android.app.ProgressDialog.show(
+            this,
+            getString(R.string.checkup_title),
+            getString(R.string.checkup_running),
+            true,
+            false
+        )
+        lifecycleScope.launch {
+            val result = try {
+                CheckupRunner.run(this@MainActivity)
+            } catch (t: Throwable) {
+                AppLog.e(TAG, "Проверка обхода упала: ${t.message}", t)
+                null
+            } finally {
+                progress.dismiss()
+            }
+            if (result == null) {
+                Toast.makeText(this@MainActivity, R.string.checkup_fail, Toast.LENGTH_LONG).show()
+                return@launch
+            }
+            val text = buildString {
+                appendLine(result.verdict)
+                appendLine()
+                for (line in result.lines) {
+                    append(if (line.ok) "✓ " else "✗ ")
+                    appendLine(line.text)
+                }
+            }
+            AlertDialog.Builder(this@MainActivity)
+                .setTitle(if (result.healthy) R.string.checkup_ok else R.string.checkup_title)
+                .setMessage(text.trim())
+                .setPositiveButton(android.R.string.ok, null)
+                .setNeutralButton(R.string.checkup_copy) { _, _ ->
+                    val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                    clipboard.setPrimaryClip(ClipData.newPlainText("ZapretByeDPI checkup", text))
+                    Toast.makeText(this@MainActivity, R.string.checkup_copied, Toast.LENGTH_SHORT).show()
+                }
+                .show()
+            AppLog.i(TAG, "Проверка обхода: ${result.verdict}")
         }
     }
 }

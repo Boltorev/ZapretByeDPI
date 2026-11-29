@@ -1023,12 +1023,25 @@ class TelegramProxyService : Service() {
             stopIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
+        // «Сменить канал»: переключаем TLS 443 ↔ HTTP 80 для этой сети.
+        val currentSecure = TelegramRuntime.state.value.secure ?: true
+        val flipIntent = Intent(this, TelegramProxyService::class.java)
+            .setAction(ACTION_SET_CHANNEL)
+            .putExtra(EXTRA_SECURE, !currentSecure)
+        val flipPending = PendingIntent.getService(
+            this,
+            3,
+            flipIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle(getString(R.string.telegram_title))
             .setContentText(text)
             .setSmallIcon(R.drawable.ic_nav_logs)
             .setContentIntent(openPending)
             .addAction(0, getString(R.string.notification_action_stop), stopPending)
+            .addAction(0, getString(R.string.notification_action_channel), flipPending)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setSilent(true)

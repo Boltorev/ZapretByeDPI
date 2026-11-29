@@ -1,0 +1,215 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- General -->
+    <string name="app_name">ByeDPI Zapret</string>
+    <string name="app_subtitle">DPI bypass for Android · ByeDPI engine</string>
+
+    <string name="value_none">—</string>
+    <string name="value_zero">0</string>
+    <string name="number_format">%1$d</string>
+
+    <!-- Power button -->
+    <string name="power_button_description_off">Turn VPN on</string>
+    <string name="power_button_description_on">Turn VPN off</string>
+    <string name="power_label_off">OFF</string>
+    <string name="power_label_starting">STARTING…</string>
+    <string name="power_label_running">RUNNING</string>
+    <string name="power_label_stopping">STOPPING…</string>
+    <string name="power_label_error">ERROR</string>
+    <string name="power_hint_off">Tap to turn the VPN on</string>
+    <string name="power_hint_starting">Testing strategies and creating the tunnel…</string>
+    <string name="power_hint_running">VPN active · traffic goes through ByeDPI</string>
+    <string name="power_hint_stopping">Closing the tunnel…</string>
+    <string name="power_hint_error">Could not start the VPN. See the log for details.</string>
+
+    <!-- State card -->
+    <string name="state_card_title">STATE</string>
+    <string name="state_vpn">VPN</string>
+    <string name="state_tun">TUN interface</string>
+    <string name="state_engine">Engine</string>
+    <string name="state_socks">SOCKS5</string>
+    <string name="state_traffic">Traffic</string>
+    <string name="state_preset">Preset</string>
+    <string name="state_rotations">Rotations</string>
+    <string name="state_uptime">Uptime</string>
+    <string name="state_value_stopped">Stopped</string>
+    <string name="state_value_starting">Starting…</string>
+    <string name="state_value_running">Running</string>
+    <string name="state_value_stopping">Stopping…</string>
+    <string name="state_value_error">Error</string>
+
+    <string name="traffic_format">↓ %1$s · ↑ %2$s</string>
+
+    <!-- Log -->
+    <string name="log_title">LOG</string>
+    <string name="log_clear">Clear</string>
+    <string name="log_export">Download</string>
+    <string name="log_export_success">Log saved</string>
+    <string name="log_export_error">Could not save the log</string>
+    <string name="log_empty">No events yet</string>
+
+    <!-- Version and updates -->
+    <string name="version_label">Version %1$s</string>
+    <string name="update_available">New version %1$s available — tap to update</string>
+
+    <string name="footer">ByeDPI 0.17.3 · hev 2.20.0 · TG WS Proxy</string>
+
+    <!-- Foreground service notification -->
+    <string name="notification_channel_name">VPN state</string>
+    <string name="notification_channel_description">Persistent notification about the VPN tunnel</string>
+    <string name="notification_text_starting">Creating the VPN tunnel…</string>
+    <string name="notification_text_running">VPN active · preset %1$s</string>
+    <string name="notification_text_error">Error: %1$s</string>
+    <string name="notification_action_stop">Stop</string>
+
+    <!-- Problem notifications -->
+    <string name="problem_channel_name">VPN problems</string>
+    <string name="problem_channel_description">Errors and failures</string>
+    <string name="problem_title">Problem</string>
+    <string name="event_strategy_changed">Strategy: %1$s · variant %2$d</string>
+    <string name="event_network_restarted">Restarted after network change</string>
+    <string name="telegram_no_clients">Telegram is not connecting to the proxy — make sure it was added in Telegram</string>
+    <string name="telegram_port_dead">Proxy is not listening on port %1$d</string>
+    <string name="telegram_cf_switched">Cloudflare channel switched, proxy restarted</string>
+
+    <!-- Errors and permissions -->
+    <string name="vpn_permission_denied">The tunnel cannot be created without VPN permission.</string>
+    <string name="vpn_prepare_error">Could not request VPN permission: %1$s</string>
+
+    <!-- Settings -->
+    <string name="settings_title">SETTINGS</string>
+    <string name="settings_subtitle">Apps and domains</string>
+    <string name="apps_title">Apps</string>
+    <string name="domains_title">Domains</string>
+    <string name="log_open">Open</string>
+
+    <string name="app_list_title">Apps in VPN</string>
+    <string name="app_list_subtitle">Which apps go through the tunnel</string>
+    <string name="app_list_search">Search for an app…</string>
+    <string name="app_mode_all">All apps</string>
+    <string name="app_mode_only">Only selected</string>
+    <string name="app_mode_except">All except selected</string>
+    <string name="app_list_save">Save</string>
+    <string name="app_list_saved">Rules saved</string>
+    <string name="app_list_restart">Rules apply after the VPN restarts</string>
+    <string name="app_list_only_empty">Pick at least one app for the “Only selected” mode</string>
+    <string name="app_list_count">Selected: %1$d · total: %2$d</string>
+    <string name="app_list_loading">Loading apps…</string>
+    <string name="app_list_empty">No apps found</string>
+
+    <string name="domains_title_full">Custom domains</string>
+    <string name="domains_subtitle">One domain per line. They get split-by-first-byte even if they are not YouTube or Discord.</string>
+    <string name="domains_hint">example.com\nsub.example.org</string>
+    <string name="domains_save">Save</string>
+    <string name="domains_saved">Domains saved: %1$d</string>
+    <string name="domains_example">Example</string>
+    <string name="domains_clear">Clear</string>
+    <string name="domains_count">Domains: %1$d</string>
+    <string name="domains_restart">The list applies after the VPN restarts</string>
+    <string name="vpn_restarting">Restarting the VPN…</string>
+
+    <string name="log_title_full">Log</string>
+    <string name="log_search">Search the log…</string>
+    <string name="log_level_all">All levels</string>
+    <string name="log_level_debug">DEBUG</string>
+    <string name="log_level_info">INFO</string>
+    <string name="log_level_warn">WARN</string>
+    <string name="log_level_error">ERROR</string>
+    <string name="log_copy">Copy</string>
+    <string name="log_copied">Log copied</string>
+    <string name="log_clear_confirm">Clear the log?</string>
+    <string name="log_count">Entries: %1$d of %2$d</string>
+    <string name="log_empty_filter">No entries match the filter</string>
+
+    <!-- Telegram WS proxy -->
+    <string name="telegram_title">Telegram WS proxy</string>
+    <string name="telegram_state_label">STATE</string>
+    <string name="telegram_cf">Cloudflare fallback</string>
+    <string name="telegram_cf_hint">If the ping is high, turn the fallback off and restart the proxy. If Telegram stops connecting, turn it back on.</string>
+    <string name="telegram_cf_changed">Restart the proxy to apply</string>
+    <string name="telegram_subtitle">Local MTProto → WebSocket. Applies to Telegram on this device.</string>
+    <string name="telegram_start">Start</string>
+    <string name="telegram_stop">Stop</string>
+    <string name="telegram_apply">Apply in Telegram</string>
+    <string name="telegram_copy">Copy link</string>
+    <string name="telegram_status_off">Stopped</string>
+    <string name="telegram_status_starting">Starting…</string>
+    <string name="telegram_status_running">Running on 127.0.0.1:%1$d</string>
+    <string name="telegram_status_error">Error: %1$s</string>
+    <string name="telegram_secret">Secret: %1$s</string>
+    <string name="telegram_not_running">Start the WS proxy first</string>
+    <string name="telegram_link_copied">Link copied</string>
+    <string name="telegram_starting">Starting the Telegram WS proxy…</string>
+    <string name="telegram_running">127.0.0.1:%1$d</string>
+    <string name="telegram_error">Error: %1$s</string>
+    <string name="telegram_error_native">libtgwsproxy is not available for this ABI</string>
+    <string name="telegram_channel_name">Telegram WS proxy</string>
+    <string name="telegram_channel_label">CHANNEL</string>
+    <string name="telegram_channel_tls">Cloudflare TLS 443</string>
+    <string name="telegram_channel_http">Cloudflare HTTP 80</string>
+    <string name="telegram_channel_direct">direct over WS</string>
+    <string name="telegram_channel_tls_short">TLS 443</string>
+    <string name="telegram_channel_http_short">HTTP 80</string>
+    <string name="telegram_channel_unknown">Now: channel not selected</string>
+    <string name="telegram_channel_current">Now: %1$s</string>
+    <string name="telegram_channel_probing">Now: %1$s · picking a channel…</string>
+    <string name="telegram_channel_switched">Channel switched to %1$s, proxy restarted</string>
+    <string name="telegram_channel_applied">Channel selected for this network</string>
+    <string name="telegram_channel_auto_hint">The channel is picked automatically for your network: mobile data usually needs TLS 443, home Wi-Fi usually needs HTTP 80. If a channel stops delivering data, the app switches to the other one. A manual choice is remembered for this network.</string>
+    <string name="telegram_running_channel">127.0.0.1:%1$d · %2$s</string>
+    <string name="telegram_channel_description">Local Telegram MTProto proxy</string>
+    <string name="telegram_hint">Tap “Apply in Telegram” and confirm the proxy. If Telegram does not open, copy the link and add it manually: Settings → Data and Storage → Proxy.</string>
+
+    <!-- Bottom navigation -->
+    <string name="nav_home">Home</string>
+    <string name="nav_telegram">Telegram</string>
+    <string name="nav_settings">Settings</string>
+    <string name="nav_logs">Logs</string>
+
+    <!-- Quick settings tiles -->
+    <string name="tile_vpn_label">DPI bypass</string>
+    <string name="tile_vpn_state_on">Bypass is on</string>
+    <string name="tile_vpn_state_off">Bypass is off</string>
+    <string name="tile_proxy_label">TG proxy</string>
+    <string name="tile_proxy_state_on">Proxy is on</string>
+    <string name="tile_proxy_state_off">Proxy is off</string>
+
+    <!-- Autostart -->
+    <string name="autostart_title">AUTOSTART</string>
+    <string name="autostart_hint">What to start after a reboot. Nothing by default — enable only what you need.</string>
+    <string name="autostart_vpn">Bypass (VPN) on boot</string>
+    <string name="autostart_proxy">Telegram proxy on boot</string>
+    <string name="autostart_vpn_failed">Autostart: VPN permission is missing. Open the app and turn the bypass on once.</string>
+    <string name="autostart_proxy_failed">Autostart: could not start the Telegram proxy</string>
+
+    <!-- Backup -->
+    <string name="backup_title">BACKUP</string>
+    <string name="backup_hint">Preset, app rules, custom domains and Telegram settings in one file. Handy when moving to a new phone.</string>
+    <string name="backup_export">Save to file</string>
+    <string name="backup_import">Load from file</string>
+    <string name="backup_export_ok">Settings saved</string>
+    <string name="backup_export_fail">Could not save settings</string>
+    <string name="backup_import_ok">Settings loaded</string>
+    <string name="backup_import_fail">The file is not suitable or is damaged</string>
+    <string name="backup_import_confirm">Replace the current settings with the file contents? Custom domains will be replaced too.</string>
+
+    <!-- Checkup -->
+    <string name="checkup_title">BYPASS CHECK</string>
+    <string name="checkup_hint">We check the network, the VPN, the Telegram proxy and open test sites. Takes a few seconds.</string>
+    <string name="checkup_button">Check the bypass</string>
+    <string name="checkup_running">Checking network and sites…</string>
+    <string name="checkup_copy">Copy</string>
+    <string name="checkup_copied">Report copied</string>
+    <string name="checkup_ok">The bypass works</string>
+    <string name="checkup_fail">Could not run the check</string>
+
+    <!-- Battery -->
+    <string name="battery_title">BACKGROUND WORK</string>
+    <string name="battery_hint">The system limits background work: the bypass may turn off by itself. Allow the app to run without battery optimization.</string>
+    <string name="battery_button">Allow background work</string>
+
+    <!-- Notification actions -->
+    <string name="notification_action_restart">Restart</string>
+    <string name="notification_action_logs">Log</string>
+    <string name="notification_action_channel">Switch channel</string>
+</resources>

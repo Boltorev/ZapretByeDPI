@@ -44,4 +44,32 @@ object Prefs {
     fun putString(key: String, value: String) {
         prefs.edit().putString(key, value).apply()
     }
+
+    fun getBool(key: String, default: Boolean = false): Boolean =
+        prefs.getBoolean(key, default)
+
+    fun putBool(key: String, value: Boolean) {
+        prefs.edit().putBoolean(key, value).apply()
+    }
+
+    /** Все сохранённые значения — для резервной копии настроек. */
+    fun all(): Map<String, Any?> = prefs.all
+
+    /**
+     * Заменяет настройки набором из резервной копии.
+     * Ключи, которых нет в копии, сбрасываются к значениям по умолчанию.
+     */
+    fun replaceAll(values: Map<String, Any?>) {
+        val editor = prefs.edit().clear()
+        for ((key, value) in values) {
+            when (value) {
+                is String -> editor.putString(key, value)
+                is Boolean -> editor.putBoolean(key, value)
+                is Int -> editor.putInt(key, value)
+                is Long -> editor.putLong(key, value)
+                is Float -> editor.putFloat(key, value)
+            }
+        }
+        editor.apply()
+    }
 }

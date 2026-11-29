@@ -126,6 +126,28 @@ object NotificationHelper {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
+        // «Перезапустить» — служба сама погасит туннель и поднимет заново.
+        val restartIntent = Intent(context, ZapretVpnService::class.java).apply {
+            action = ZapretVpnService.ACTION_RESTART
+        }
+        val restartPendingIntent = PendingIntent.getService(
+            context,
+            2,
+            restartIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        // «Журнал» — сразу на экран логов, чтобы не искать его в приложении.
+        val logsIntent = Intent(context, com.zapret.byedpi.ui.LogActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val logsPendingIntent = PendingIntent.getActivity(
+            context,
+            3,
+            logsIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
         val text = when (state.phase) {
             VpnPhase.ERROR -> context.getString(
                 R.string.notification_text_error,
@@ -158,6 +180,16 @@ object NotificationHelper {
                 R.drawable.ic_stat_stop,
                 context.getString(R.string.notification_action_stop),
                 stopPendingIntent
+            )
+            .addAction(
+                0,
+                context.getString(R.string.notification_action_restart),
+                restartPendingIntent
+            )
+            .addAction(
+                0,
+                context.getString(R.string.notification_action_logs),
+                logsPendingIntent
             )
             .build()
     }

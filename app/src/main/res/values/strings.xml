@@ -170,4 +170,51 @@
     <string name="nav_settings">Настройки</string>
     <string name="nav_logs">Логи</string>
 
+
+    <!-- Плитки в шторке -->
+    <string name="tile_vpn_label">Обход DPI</string>
+    <string name="tile_vpn_state_on">Обход включён</string>
+    <string name="tile_vpn_state_off">Обход выключен</string>
+    <string name="tile_proxy_label">TG-прокси</string>
+    <string name="tile_proxy_state_on">Прокси включён</string>
+    <string name="tile_proxy_state_off">Прокси выключен</string>
+
+    <!-- Автозапуск -->
+    <string name="autostart_title">АВТОЗАПУСК</string>
+    <string name="autostart_hint">Что включать после перезагрузки телефона. По умолчанию ничего — включите только то, что нужно вам.</string>
+    <string name="autostart_vpn">Обход (VPN) при загрузке</string>
+    <string name="autostart_proxy">Telegram-прокси при загрузке</string>
+    <string name="autostart_vpn_failed">Автозапуск: нет разрешения VPN. Откройте приложение и включите обход один раз.</string>
+    <string name="autostart_proxy_failed">Автозапуск: не удалось поднять Telegram-прокси</string>
+
+    <!-- Резервная копия -->
+    <string name="backup_title">РЕЗЕРВНАЯ КОПИЯ</string>
+    <string name="backup_hint">Пресет, правила приложений, свои домены и настройки Telegram — в один файл. Пригодится при переходе на новый телефон.</string>
+    <string name="backup_export">Сохранить в файл</string>
+    <string name="backup_import">Загрузить из файла</string>
+    <string name="backup_export_ok">Настройки сохранены</string>
+    <string name="backup_export_fail">Не удалось сохранить настройки</string>
+    <string name="backup_import_ok">Настройки загружены</string>
+    <string name="backup_import_fail">Файл не подошёл или повреждён</string>
+    <string name="backup_import_confirm">Заменить текущие настройки содержимым файла? Свои домены тоже будут заменены.</string>
+
+    <!-- Проверка обхода -->
+    <string name="checkup_title">ПРОВЕРКА ОБХОДА</string>
+    <string name="checkup_hint">Проверим сеть, VPN, Telegram-прокси и откроем тестовые сайты. Занимает несколько секунд.</string>
+    <string name="checkup_button">Проверить обход</string>
+    <string name="checkup_running">Проверяем сеть и сайты…</string>
+    <string name="checkup_copy">Скопировать</string>
+    <string name="checkup_copied">Отчёт скопирован</string>
+    <string name="checkup_ok">Обход работает</string>
+    <string name="checkup_fail">Не удалось выполнить проверку</string>
+
+    <!-- Оптимизация батареи -->
+    <string name="battery_title">ФОНОВАЯ РАБОТА</string>
+    <string name="battery_hint">Система ограничивает работу приложения в фоне: обход может отключаться сам. Разрешите работу без оптимизации батареи.</string>
+    <string name="battery_button">Разрешить работу в фоне</string>
+
+    <!-- Действия в уведомлении -->
+    <string name="notification_action_restart">Перезапустить</string>
+    <string name="notification_action_logs">Журнал</string>
+    <string name="notification_action_channel">Сменить канал</string>
 </resources>

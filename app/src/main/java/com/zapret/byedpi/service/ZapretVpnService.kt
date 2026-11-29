@@ -60,6 +60,7 @@ class ZapretVpnService : VpnService() {
     companion object {
         const val ACTION_START = "com.zapret.byedpi.action.START"
         const val ACTION_STOP = "com.zapret.byedpi.action.STOP"
+        const val ACTION_RESTART = "com.zapret.byedpi.action.RESTART"
 
         private const val TAG = "VpnService"
         private const val PROTECT_SOCKET_NAME = "ciadpi-protect.sock"
@@ -69,6 +70,9 @@ class ZapretVpnService : VpnService() {
 
         /** Пауза между попытками establish(). */
         private const val ESTABLISH_RETRY_DELAY_MS = 700L
+
+        /** Пауза перед повторным стартом после перезапуска из уведомления. */
+        private const val RESTART_DELAY_MS = 1200L
 
         /**
          * Бюджет времени на весь перебор стратегий при старте.
@@ -232,6 +236,20 @@ class ZapretVpnService : VpnService() {
             }
 
             ACTION_START, null -> startTunnel()
+
+            ACTION_RESTART -> {
+                // Перезапуск из уведомления: гасим туннель и поднимаем заново.
+                AppLog.i(TAG, "Перезапуск по команде из уведомления")
+                requestStop("перезапуск", keepError = false)
+                android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+                    try {
+                        VpnController.start(this)
+                    } catch (t: Throwable) {
+                        AppLog.w(TAG, "Перезапуск не удался: ${t.message}")
+                    }
+                }, RESTART_DELAY_MS)
+                return START_NOT_STICKY
+            }
 
             else -> {
                 AppLog.w(TAG, "Неизвестное действие: ${intent.action}")
