@@ -73,6 +73,55 @@
 
 
         <!--
+          Плашка «сторонний VPN». Показывается, только если рядом работает
+          чужой VPN (чаще всего блокировщик рекламы со своим VpnService):
+          именно он чаще всего ломает обход и Telegram-прокси.
+        -->
+        <com.google.android.material.card.MaterialCardView
+            android:id="@+id/cardVpnConflict"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:visibility="gone"
+            app:cardBackgroundColor="@color/card"
+            app:cardCornerRadius="20dp"
+            app:cardElevation="0dp"
+            app:strokeColor="@color/state_busy"
+            app:strokeWidth="1dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="16dp">
+
+                <TextView
+                    style="@style/TextAppearance.Zapret.Label"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/vpn_conflict_title" />
+
+                <TextView
+                    android:id="@+id/tvVpnConflictHint"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:text="@string/vpn_conflict_hint_generic"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="13sp" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnVpnConflictFix"
+                    style="@style/Widget.Material3.Button.TonalButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:text="@string/vpn_conflict_button" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+
+        <!--
           Большая круглая кнопка.
           powerCircle — цветной овал, powerIcon — иконка питания.
           Кликабелен весь FrameLayout, чтобы область нажатия была большой.

@@ -88,4 +88,20 @@ class VpnTileService : TileService() {
         tile.icon = Icon.createWithResource(this, R.drawable.ic_stat_shield)
         tile.updateTile()
     }
+
+    companion object {
+        /**
+         * Просит систему перерисовать плитку, не дожидаясь открытия шторки.
+         * Нужно, когда состояние меняют из приложения или уведомления.
+         */
+        fun refresh(context: android.content.Context) {
+            try {
+                TileService.requestListeningState(
+                    context,
+                    android.content.ComponentName(context, VpnTileService::class.java)
+                )
+            } catch (_: Throwable) {
+            }
+        }
+    }
 }

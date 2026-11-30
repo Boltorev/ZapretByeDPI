@@ -9,6 +9,7 @@ import android.net.Uri
 import android.net.VpnService
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.text.format.DateUtils
 import android.text.format.Formatter
 import android.view.View
@@ -29,6 +30,7 @@ import android.content.Context
 import com.zapret.byedpi.core.EngineConfig
 import com.zapret.byedpi.core.LogEntry
 import com.zapret.byedpi.core.UpdateChecker
+import com.zapret.byedpi.core.VpnConflict
 import com.zapret.byedpi.core.VpnPhase
 import com.zapret.byedpi.core.VpnRuntime
 import com.zapret.byedpi.core.VpnState
@@ -153,6 +155,8 @@ class MainActivity : AppCompatActivity() {
         }
         binding.btnBatteryFix.setOnClickListener { PowerHelper.requestIgnore(this) }
 
+        binding.btnVpnConflictFix.setOnClickListener { openVpnSettings() }
+
         binding.btnCheckup.setOnClickListener { runCheckup() }
 
         // Первичная отрисовка до подписки на Flow — чтобы не было мигания.
@@ -211,6 +215,9 @@ class MainActivity : AppCompatActivity() {
         binding.bottomNav.selectedItemId = R.id.nav_home
         // Вернулись в приложение — заодно проверим, не вышло ли обновление.
         UpdateChecker.refresh(this)
+        // И не включил ли пользователь (или система) сторонний VPN.
+        refreshVpnConflictBanner()
+        refreshBatteryBanner()
     }
 
     private fun observeRuntime() {
@@ -404,6 +411,7 @@ class MainActivity : AppCompatActivity() {
 
         updateUptime()
         updateTraffic()
+        refreshVpnConflictBanner()
     }
 
     private fun updateUptime() {
@@ -453,6 +461,53 @@ class MainActivity : AppCompatActivity() {
     private fun refreshBatteryBanner() {
         val ok = PowerHelper.isIgnoringBatteryOptimizations(this)
         binding.cardBattery.visibility = if (ok) View.GONE else View.VISIBLE
+    }
+
+    /** Был ли конфликт с чужим VPN зафиксирован в журнале в этот заход. */
+    private var conflictLogged = false
+
+    /**
+     * Плашка «сторонний VPN».
+     *
+     * Проверяем каждый возврат на экран: пользователь мог включить
+     * блокировщик рекламы (у него свой локальный VpnService), и тогда обход
+     * или прокси перестают работать без всякой видимой причины.
+     */
+    private fun refreshVpnConflictBanner() {
+        val report = VpnConflict.check(this)
+        binding.cardVpnConflict.visibility = if (report.detected) View.VISIBLE else View.GONE
+        if (!report.detected) {
+            conflictLogged = false
+            return
+        }
+        binding.tvVpnConflictHint.text = VpnConflict.describe(this, report)
+        if (!conflictLogged) {
+            conflictLogged = true
+            AppLog.w(
+                TAG,
+                "Обнаружен сторонний VPN" +
+                    (VpnConflict.culprit(report)?.let { " ($it)" } ?: "") +
+                    " — он может мешать обходу и Telegram-прокси"
+            )
+        }
+    }
+
+    /** Открывает системный экран VPN, где сторонний VPN можно отключить. */
+    private fun openVpnSettings() {
+        val candidates = buildList {
+            add(Intent(Settings.ACTION_VPN_SETTINGS))
+            add(Intent(Settings.ACTION_SETTINGS))
+        }
+        for (intent in candidates) {
+            try {
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                startActivity(intent)
+                return
+            } catch (e: Exception) {
+                AppLog.w(TAG, "Не удалось открыть настройки VPN: ${e.message}")
+            }
+        }
+        Toast.makeText(this, R.string.vpn_conflict_no_settings, Toast.LENGTH_LONG).show()
     }
 
     /**

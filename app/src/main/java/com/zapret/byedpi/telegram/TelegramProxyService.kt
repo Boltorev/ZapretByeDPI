@@ -1,9 +1,5 @@
 package com.zapret.byedpi.telegram
 
-import android.app.Notification
-import android.app.NotificationChannel
-import android.app.NotificationManager
-import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
@@ -14,11 +10,11 @@ import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.os.Build
 import android.os.IBinder
-import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.zapret.byedpi.R
 import com.zapret.byedpi.core.AppLog
-import com.zapret.byedpi.ui.SettingsActivity
+import com.zapret.byedpi.core.VpnConflict
 import com.zapret.byedpi.util.NotificationHelper
 import java.net.InetSocketAddress
 import java.net.Socket
@@ -38,8 +34,6 @@ class TelegramProxyService : Service() {
         const val EXTRA_SECURE = "secure"
 
         private const val TAG = "TelegramProxy"
-        private const val CHANNEL_ID = "tg_ws_proxy"
-        private const val NOTIFICATION_ID = 42
 
         /**
          * Сколько секунд без прироста `down` считаем зависанием.
@@ -216,6 +210,10 @@ class TelegramProxyService : Service() {
     @Volatile
     private var noClientsNotified = false
 
+    /** Предупреждение о стороннем VPN показываем один раз за запуск службы. */
+    @Volatile
+    private var foreignVpnWarned = false
+
     private var connectivityManager: ConnectivityManager? = null
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
 
@@ -227,10 +225,9 @@ class TelegramProxyService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        // Канал проблем общий с VPN-службой: создаём и здесь, иначе
-        // уведомление о сбое прокси не покажется, если VPN не запускали.
+        // Создаём сразу все каналы (обход + прокси + проблемы): уведомление
+        // о сбое прокси должно показываться, даже если VPN не запускали.
         NotificationHelper.createChannel(this)
-        createChannel()
         registerNetworkMonitor()
     }
 
@@ -360,6 +357,9 @@ class TelegramProxyService : Service() {
                         TAG,
                         "Перезапуск прокси после смены сети (${networkKindForLog()})"
                     )
+                    TelegramRuntime.update {
+                        it.copy(lastEvent = getString(R.string.event_network_restarted))
+                    }
                     restartProxy("смена сети", asStall = false)
                 }
             } catch (_: InterruptedException) {
@@ -388,6 +388,9 @@ class TelegramProxyService : Service() {
         )
         if (TelegramRuntime.state.value.phase == TelegramPhase.RUNNING) {
             statsRunning = false
+            TelegramRuntime.update {
+                it.copy(lastEvent = getString(R.string.telegram_channel_switched, channelLabelFor(secure)))
+            }
             restartProxy("ручной выбор канала", asStall = false)
         } else {
             TelegramRuntime.update {
@@ -423,7 +426,11 @@ class TelegramProxyService : Service() {
             probeTried.clear()
             probeFinished = false
             manualChannel = false
+            foreignVpnWarned = false
             networkKind = detectNetworkKind()
+            // Новая попытка пользователя отменяет старую ошибку: красная
+            // шторка о прошлой неудаче не должна висеть в уведомлениях.
+            NotificationHelper.clearProblem(this, NotificationHelper.Target.PROXY)
         }
         val port = TelegramPrefs.port()
         val saved = TelegramPrefs.secureFor(networkKind)
@@ -449,10 +456,13 @@ class TelegramProxyService : Service() {
                 error = null,
                 channel = channel,
                 secure = secure,
-                probing = !probeDone
+                probing = !probeDone,
+                // При обычном перезапуске событие не затираем: человек должен
+                // видеть, почему прокси перезапустился.
+                lastEvent = if (fresh) null else it.lastEvent
             )
         }
-        startForegroundCompat(getString(R.string.telegram_starting))
+        startForegroundCompat()
 
         synchronized(this) {
             if (working) return
@@ -517,7 +527,6 @@ class TelegramProxyService : Service() {
                         val text = getString(R.string.telegram_port_dead, port)
                         AppLog.e(TAG, text)
                         fail(text)
-                        NotificationHelper.notifyProblem(this, text)
                         return@thread
                     }
                 }
@@ -546,8 +555,22 @@ class TelegramProxyService : Service() {
                 noClientsNotified = false
                 AppLog.i(TAG, "Telegram WS-прокси работает: 127.0.0.1:$port, канал: $channel")
                 TelegramNative.stats()?.let { AppLog.i(TAG, "stats: $it") }
+                // Чужой VPN — частая причина «прокси поднялся, но данных нет».
+                // Пока просто фиксируем в журнале, ругаться будем по факту
+                // отсутствия данных (см. warnForeignVpnIfNeeded).
+                val conflict = VpnConflict.check(this)
+                if (conflict.detected) {
+                    AppLog.w(
+                        TAG,
+                        "Включён сторонний VPN" +
+                            (VpnConflict.culprit(conflict)?.let { " ($it)" } ?: "") +
+                            " — соединения прокси к Cloudflare могут блокироваться"
+                    )
+                }
                 startStatsLogger()
-                updateNotification(getString(R.string.telegram_running_channel, port, channel))
+                updateNotification()
+                // Прокси поднялся — старая ошибка больше не актуальна.
+                NotificationHelper.clearProblem(this, NotificationHelper.Target.PROXY)
             } catch (t: Throwable) {
                 AppLog.e(TAG, "Ошибка запуска Telegram WS-прокси: ${t.message}", t)
                 fail(t.message ?: t.javaClass.simpleName)
@@ -569,10 +592,11 @@ class TelegramProxyService : Service() {
         probeDone = true
         if (TelegramRuntime.state.value.phase == TelegramPhase.STOPPED) {
             stopForegroundCompat()
+            NotificationHelper.notifyStopped(this, NotificationHelper.Target.PROXY)
             stopSelf()
             return
         }
-        TelegramRuntime.update { it.copy(phase = TelegramPhase.STOPPED) }
+        TelegramRuntime.update { it.copy(phase = TelegramPhase.STOPPED, lastEvent = null) }
         thread(name = "tgws-stop", isDaemon = true) {
             try {
                 TelegramNative.stats()?.let { AppLog.i(TAG, "stats before stop: $it") }
@@ -582,17 +606,68 @@ class TelegramProxyService : Service() {
             }
             AppLog.i(TAG, "Telegram WS-прокси остановлен")
             stopForegroundCompat()
+            // Финальное «остановлен»: без ongoing, его можно смахнуть.
+            NotificationHelper.notifyStopped(this, NotificationHelper.Target.PROXY)
             stopSelf()
         }
     }
 
     private fun fail(message: String) {
-        TelegramRuntime.update {
-            it.copy(phase = TelegramPhase.ERROR, error = message, probing = false)
+        // Прежде чем ругаться на «прокси не работает», проверяем частую
+        // внешнюю причину — включённый сторонний VPN (блокировщик рекламы).
+        val conflict = VpnConflict.check(this)
+        val fullMessage = if (conflict.detected) {
+            message + "\n" + conflictText(conflict)
+        } else {
+            message
         }
-        AppLog.e(TAG, "Telegram WS-прокси: $message")
-        updateNotification(getString(R.string.telegram_error, message))
-        NotificationHelper.notifyProblem(this, getString(R.string.telegram_error, message))
+        TelegramRuntime.update {
+            it.copy(
+                phase = TelegramPhase.ERROR,
+                error = fullMessage,
+                probing = false,
+                lastEvent = fullMessage
+            )
+        }
+        AppLog.e(TAG, "Telegram WS-прокси: $fullMessage")
+        updateNotification()
+        NotificationHelper.notifyProblem(
+            this,
+            NotificationHelper.Target.PROXY,
+            getString(R.string.telegram_error, fullMessage)
+        )
+    }
+
+    /**
+     * Подсказка про сторонний VPN, если он реально мешает.
+     *
+     * Вызывается, когда канал не отдаёт данные: чаще всего это включённый
+     * блокировщик рекламы со своим локальным VpnService, который
+     * перехватывает и фильтрует соединения прокси к Cloudflare.
+     */
+    private fun warnForeignVpnIfNeeded(reason: String) {
+        if (foreignVpnWarned) return
+        val conflict = VpnConflict.check(this)
+        if (!conflict.detected) return
+        foreignVpnWarned = true
+        val text = conflictText(conflict)
+        AppLog.w(TAG, "$reason: $text")
+        TelegramRuntime.update { it.copy(lastEvent = text) }
+        updateNotification()
+        NotificationHelper.notifyProblem(
+            this,
+            NotificationHelper.Target.PROXY,
+            text
+        )
+    }
+
+    private fun conflictText(conflict: VpnConflict.Report): String {
+        val names = conflict.names.joinToString(", ")
+        return if (names.isNotBlank()) {
+            getString(R.string.telegram_conflict_hint, names)
+        } else {
+            getString(R.string.telegram_conflict_hint_generic)
+        }
     }
 
     // -----------------------------------------------------------------------
@@ -669,7 +744,13 @@ class TelegramProxyService : Service() {
                     noClientsNotified = true
                     val hint = getString(R.string.telegram_no_clients)
                     AppLog.w(TAG, hint)
-                    NotificationHelper.notifyProblem(this, hint)
+                    TelegramRuntime.update { it.copy(lastEvent = hint) }
+                    updateNotification()
+                    NotificationHelper.notifyProblem(
+                        this,
+                        NotificationHelper.Target.PROXY,
+                        hint
+                    )
                 }
 
                 val downGrew = down > lastDown
@@ -688,6 +769,13 @@ class TelegramProxyService : Service() {
                         if (!modeSaved) {
                             modeSaved = true
                             rememberChannel(effectiveSecure, "канал отдал данные")
+                        }
+                        // Канал отдал данные — старое событие (переключение,
+                        // подсказка) больше не актуально: убираем его из
+                        // уведомления, чтобы не висело часами.
+                        if (TelegramRuntime.state.value.lastEvent != null) {
+                            TelegramRuntime.update { it.copy(lastEvent = null) }
+                            updateNotification()
                         }
                     }
                 }
@@ -747,6 +835,10 @@ class TelegramProxyService : Service() {
                         }
 
                         "dead" -> {
+                            warnForeignVpnIfNeeded(
+                                "автоподбор: канал ${channelLabelFor(effectiveSecure)} " +
+                                    "не отдаёт данные"
+                            )
                             val alternative = !effectiveSecure
                             if (manualChannel) {
                                 // Канал выбран человеком — не переключаем сами.
@@ -861,12 +953,19 @@ class TelegramProxyService : Service() {
     /** Переключение канала на лету (автоподбор или ручной выбор). */
     private fun applyChannel(secure: Boolean, reason: String) {
         secureOverride = secure
-        TelegramRuntime.update { it.copy(probing = !probeDone) }
-        AppLog.w(TAG, "$reason: включаю ${channelLabelFor(secure)}")
-        NotificationHelper.notifyProblem(
-            this,
-            getString(R.string.telegram_channel_switched, channelLabelFor(secure))
-        )
+        val label = channelLabelFor(secure)
+        // Событие пишем в состояние: оно показывается в уведомлении самого
+        // прокси, а не отдельной шторкой в общем канале проблем VPN.
+        TelegramRuntime.update {
+            it.copy(
+                probing = !probeDone,
+                channel = label,
+                secure = secure,
+                lastEvent = getString(R.string.telegram_channel_switched, label)
+            )
+        }
+        AppLog.w(TAG, "$reason: включаю $label")
+        updateNotification()
         restartProxy(reason, asStall = false)
     }
 
@@ -898,15 +997,27 @@ class TelegramProxyService : Service() {
                     TAG,
                     "watchdog: $reason — переключаю транспорт на ${channelLabelFor(next)}"
                 )
-                NotificationHelper.notifyProblem(
-                    this,
-                    getString(R.string.telegram_channel_switched, channelLabelFor(next))
-                )
+                // Тихая смена канала: сообщение остаётся в уведомлении прокси,
+                // а не всплывает отдельной шторкой.
+                TelegramRuntime.update {
+                    it.copy(
+                        channel = channelLabelFor(next),
+                        secure = next,
+                        lastEvent = getString(
+                            R.string.telegram_channel_switched,
+                            channelLabelFor(next)
+                        )
+                    )
+                }
+                updateNotification()
             } else if (stallCount >= 4 && cfOverride == null) {
                 val next = !effectiveCf
                 cfOverride = next
                 AppLog.w(TAG, "watchdog: $reason — Cloudflare $effectiveCf -> $next")
-                NotificationHelper.notifyProblem(this, getString(R.string.telegram_cf_switched))
+                TelegramRuntime.update {
+                    it.copy(lastEvent = getString(R.string.telegram_cf_switched))
+                }
+                updateNotification()
             }
         }
         lastRestartAt = now
@@ -980,24 +1091,36 @@ class TelegramProxyService : Service() {
     // Уведомление и жизненный цикл
     // -----------------------------------------------------------------------
 
-    private fun updateNotification(text: String) {
+    /**
+     * Обновляет постоянное уведомление прокси.
+     *
+     * Текст и набор действий собирает [NotificationHelper]: у прокси свой
+     * канал, своя группа и свой id, поэтому его сообщения никогда не
+     * попадают под уведомление обхода.
+     */
+    private fun updateNotification() {
         try {
-            val manager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
-            manager.notify(NOTIFICATION_ID, buildNotification(text))
+            NotificationManagerCompat.from(this).notify(
+                NotificationHelper.PROXY_NOTIFICATION_ID,
+                NotificationHelper.buildProxy(this, TelegramRuntime.state.value)
+            )
+        } catch (_: SecurityException) {
+            // Уведомления запрещены пользователем — прокси всё равно работает.
         } catch (_: Throwable) {
         }
     }
 
-    private fun startForegroundCompat(text: String) {
-        val notification = buildNotification(text)
+    private fun startForegroundCompat() {
+        val notification =
+            NotificationHelper.buildProxy(this, TelegramRuntime.state.value)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             startForeground(
-                NOTIFICATION_ID,
+                NotificationHelper.PROXY_NOTIFICATION_ID,
                 notification,
                 ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
             )
         } else {
-            startForeground(NOTIFICATION_ID, notification)
+            startForeground(NotificationHelper.PROXY_NOTIFICATION_ID, notification)
         }
     }
 
@@ -1007,64 +1130,6 @@ class TelegramProxyService : Service() {
         } else {
             @Suppress("DEPRECATION")
             stopForeground(true)
-        }
-    }
-
-    private fun buildNotification(text: String): Notification {
-        val openIntent = Intent(this, SettingsActivity::class.java)
-        val openPending = PendingIntent.getActivity(
-            this,
-            0,
-            openIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-        val stopIntent = Intent(this, TelegramProxyService::class.java)
-            .setAction(ACTION_STOP)
-        val stopPending = PendingIntent.getService(
-            this,
-            1,
-            stopIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-        // «Сменить канал»: переключаем TLS 443 ↔ HTTP 80 для этой сети.
-        val currentSecure = TelegramRuntime.state.value.secure ?: true
-        val flipIntent = Intent(this, TelegramProxyService::class.java)
-            .setAction(ACTION_SET_CHANNEL)
-            .putExtra(EXTRA_SECURE, !currentSecure)
-        val flipPending = PendingIntent.getService(
-            this,
-            3,
-            flipIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-
-        return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle(getString(R.string.telegram_title))
-            .setContentText(text)
-            .setSmallIcon(R.drawable.ic_nav_logs)
-            .setContentIntent(openPending)
-            .addAction(0, getString(R.string.notification_action_stop), stopPending)
-            .addAction(0, getString(R.string.notification_action_channel), flipPending)
-            .setOngoing(true)
-            .setOnlyAlertOnce(true)
-            .setSilent(true)
-            .setCategory(NotificationCompat.CATEGORY_SERVICE)
-            .setPriority(NotificationCompat.PRIORITY_LOW)
-            .build()
-    }
-
-    private fun createChannel() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val manager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
-            val channel = NotificationChannel(
-                CHANNEL_ID,
-                getString(R.string.telegram_channel_name),
-                NotificationManager.IMPORTANCE_LOW
-            ).apply {
-                description = getString(R.string.telegram_channel_description)
-                setShowBadge(false)
-            }
-            manager.createNotificationChannel(channel)
         }
     }
 
@@ -1078,6 +1143,8 @@ class TelegramProxyService : Service() {
             }
             TelegramRuntime.update { it.copy(phase = TelegramPhase.STOPPED) }
         }
+        // Плитка могла остаться в состоянии «активно» — обновляем.
+        ProxyTileService.refresh(this)
         super.onDestroy()
     }
 }

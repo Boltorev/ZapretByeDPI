@@ -27,6 +27,7 @@ import com.zapret.byedpi.core.PortPicker
 import com.zapret.byedpi.core.ProbeFailure
 import com.zapret.byedpi.core.ProbeResult
 import com.zapret.byedpi.core.VpnConfig
+import com.zapret.byedpi.core.VpnConflict
 import com.zapret.byedpi.core.VpnPhase
 import com.zapret.byedpi.core.VpnRuntime
 import com.zapret.byedpi.core.VpnState
@@ -295,6 +296,11 @@ class ZapretVpnService : VpnService() {
                 EngineConfig.strategies().joinToString { it.name }
         )
 
+        // Новая попытка запуска отменяет старую ошибку: красное уведомление
+        // о прошлой неудаче не должно висеть в шторке. Если попытка снова
+        // провалится — ниже опубликуем свежее.
+        NotificationHelper.clearProblem(this, NotificationHelper.Target.VPN)
+
         if (!startForegroundOrFail()) {
             starting = false
             return
@@ -314,6 +320,19 @@ class ZapretVpnService : VpnService() {
             // падал с code=255 на каждом кандидате, и это выглядело как
             // «не подбирается стратегия».
             prepareSocksPort()
+
+            // Сторонний VPN (чаще всего блокировщик рекламы вроде AdGuard)
+            // забирает трафик или отзывает наш туннель. Сразу пишем об этом
+            // в журнал: иначе такой сбой выглядит как «обход не работает».
+            val conflictAtStart = VpnConflict.check(this)
+            if (conflictAtStart.detected) {
+                AppLog.w(
+                    TAG,
+                    "Обнаружен сторонний VPN" +
+                        (VpnConflict.culprit(conflictAtStart)?.let { " ($it)" } ?: "") +
+                        " — он может мешать запуску обхода"
+                )
+            }
 
             // 1. protect-сервер должен быть готов раньше ciadpi.
             val protectPath = File(filesDir, PROTECT_SOCKET_NAME).absolutePath
@@ -594,10 +613,20 @@ class ZapretVpnService : VpnService() {
                 )
             }
             updateNotification()
+            // Туннель поднялся — старая ошибка больше не актуальна.
+            NotificationHelper.clearProblem(this, NotificationHelper.Target.VPN)
             AppLog.i(TAG, "VPN работает: TUN → hev → SOCKS5 → ciadpi (${selected.name})")
             startAutoRotator()
         } catch (t: Throwable) {
-            val message = t.message ?: t.javaClass.simpleName
+            val base = t.message ?: t.javaClass.simpleName
+            // Если рядом работает чужой VPN, большинство сбоев объясняется
+            // именно им — добавляем подсказку прямо в сообщение об ошибке.
+            val conflict = VpnConflict.check(this)
+            val message = if (conflict.detected) {
+                base + "\n" + VpnConflict.describe(this, conflict)
+            } else {
+                base
+            }
             AppLog.e(TAG, "Не удалось запустить движок: $message", t)
             VpnRuntime.update {
                 it.copy(
@@ -610,7 +639,7 @@ class ZapretVpnService : VpnService() {
                 )
             }
             updateNotification()
-            NotificationHelper.notifyProblem(this, message)
+            NotificationHelper.notifyProblem(this, NotificationHelper.Target.VPN, message)
             stopping = true
             enqueueStop(keepError = true)
         } finally {
@@ -1011,6 +1040,10 @@ class ZapretVpnService : VpnService() {
             false
         }
 
+        // Имя виновника (AdGuard и т. п.) важнее, чем строка network.toString().
+        val conflict = VpnConflict.check(this)
+        val culprit = VpnConflict.culprit(conflict)
+
         return buildString {
             append("Не удалось поднять VPN: establish() вернул null ")
             append("($ESTABLISH_ATTEMPTS попытки). ")
@@ -1019,10 +1052,14 @@ class ZapretVpnService : VpnService() {
                     "У приложения нет разрешения VPN — оно отозвано или сброшено. " +
                         "Откройте ZapretByeDPI и нажмите «Подключить», чтобы выдать его заново."
                 )
-                foreignVpn.isNotEmpty() -> append(
-                    "Сейчас активен другой VPN: ${foreignVpn.joinToString()}. " +
-                        "Закройте его (или отключите Always-on VPN) и нажмите «Подключить» снова."
-                )
+                conflict.detected || foreignVpn.isNotEmpty() -> {
+                    append(VpnConflict.blockedText(this@ZapretVpnService, conflict))
+                    if (culprit == null && foreignVpn.isNotEmpty()) {
+                        append(" Активная VPN-сеть: ")
+                        append(foreignVpn.joinToString())
+                        append('.')
+                    }
+                }
                 else -> append(
                     "Возможные причины: другой активный VPN, зависший туннель прошлого " +
                         "запуска или отозванное разрешение. Закройте другой VPN и нажмите " +
@@ -1148,7 +1185,7 @@ class ZapretVpnService : VpnService() {
         }
         // Ошибку должно быть видно и в шторке, а не только в приложении.
         updateNotification()
-        NotificationHelper.notifyProblem(this, message)
+        NotificationHelper.notifyProblem(this, NotificationHelper.Target.VPN, message)
         requestStop("движок завершился", keepError = true)
     }
 
@@ -1204,6 +1241,10 @@ class ZapretVpnService : VpnService() {
             ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         } catch (_: Exception) {
         }
+        // Финальное уведомление «выключено»: уже без ongoing, его можно
+        // смахнуть. Публикуем после stopForeground — иначе система удалит
+        // его вместе с foreground-уведомлением (id тот же).
+        NotificationHelper.notifyStopped(this, NotificationHelper.Target.VPN)
         stopSelf()
         AppLog.i(TAG, "VPN остановлен")
     }
@@ -1213,8 +1254,30 @@ class ZapretVpnService : VpnService() {
      * запустил другой VPN или включил always-on для другого приложения.
      */
     override fun onRevoke() {
-        AppLog.w(TAG, "Система отозвала VPN-разрешение")
-        requestStop("onRevoke", keepError = false)
+        // Самая частая причина отзыва — только что включили другой VPN
+        // (часто это блокировщик рекламы со своим локальным VpnService).
+        // В этом случае показываем не «остановлено», а понятную ошибку,
+        // чтобы причина была видна и на экране, и в уведомлении.
+        val conflict = VpnConflict.check(this)
+        if (conflict.detected) {
+            val reason = VpnConflict.revokedText(this, conflict)
+            AppLog.w(TAG, "Система отозвала VPN: $reason")
+            VpnRuntime.update {
+                it.copy(
+                    phase = VpnPhase.ERROR,
+                    errorMessage = reason,
+                    lastEvent = reason,
+                    engineLabel = null,
+                    tunName = null,
+                    startedAt = null
+                )
+            }
+            updateNotification()
+            requestStop("onRevoke: сторонний VPN", keepError = true)
+        } else {
+            AppLog.w(TAG, "Система отозвала VPN-разрешение")
+            requestStop("onRevoke", keepError = false)
+        }
         super.onRevoke()
     }
 
@@ -1259,6 +1322,8 @@ class ZapretVpnService : VpnService() {
         }
 
         AppLog.i(TAG, "Служба VPN уничтожена")
+        // Плитка могла остаться в состоянии «активно» — обновляем.
+        VpnTileService.refresh(this)
         super.onDestroy()
     }
 
@@ -1277,7 +1342,7 @@ class ZapretVpnService : VpnService() {
             ServiceCompat.startForeground(
                 this,
                 NotificationHelper.NOTIFICATION_ID,
-                NotificationHelper.build(this, VpnRuntime.state.value),
+                NotificationHelper.buildVpn(this, VpnRuntime.state.value),
                 serviceType
             )
             true
@@ -1297,7 +1362,7 @@ class ZapretVpnService : VpnService() {
         try {
             NotificationManagerCompat.from(this).notify(
                 NotificationHelper.NOTIFICATION_ID,
-                NotificationHelper.build(this, VpnRuntime.state.value)
+                NotificationHelper.buildVpn(this, VpnRuntime.state.value)
             )
         } catch (e: SecurityException) {
             AppLog.w(TAG, "Не удалось обновить уведомление: ${e.message}")

@@ -25,6 +25,14 @@
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
         </intent>
+        <!--
+          Поиск сторонних VPN-приложений (детектор конфликта VPN).
+          По этому фильтру видно пакеты, которые поднимают свой VpnService,
+          например блокировщик рекламы AdGuard.
+        -->
+        <intent>
+            <action android:name="android.net.VpnService" />
+        </intent>
     </queries>
 
     <application
@@ -139,6 +147,14 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
+
+        <!--
+          Delete-intent уведомлений: возвращает шторку службы, если её смахнули,
+          пока служба ещё работает. Только для системы — exported=false.
+        -->
+        <receiver
+            android:name=".util.NotificationActionReceiver"
+            android:exported="false" />
     </application>
 
 </manifest>

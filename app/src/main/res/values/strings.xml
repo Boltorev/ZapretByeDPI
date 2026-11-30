@@ -64,12 +64,17 @@
     <string name="notification_text_starting">Создаём VPN-туннель…</string>
     <string name="notification_text_running">VPN активен · пресет %1$s</string>
     <string name="notification_text_error">Ошибка: %1$s</string>
+    <string name="notification_text_stopping">Останавливаем туннель…</string>
+    <string name="notification_text_stopped">Обход DPI выключен</string>
     <string name="notification_action_stop">Остановить</string>
 
     <!-- Уведомления о проблемах и событиях -->
     <string name="problem_channel_name">Проблемы VPN</string>
     <string name="problem_channel_description">Сообщения об ошибках и сбоях в работе</string>
     <string name="problem_title">Проблема</string>
+    <string name="proxy_problem_channel_name">Проблемы Telegram-прокси</string>
+    <string name="proxy_problem_channel_description">Ошибки и сбои WS-прокси</string>
+    <string name="proxy_problem_title">Проблема Telegram-прокси</string>
     <string name="event_strategy_changed">Стратегия: %1$s · вариант %2$d</string>
     <string name="event_network_restarted">Перезапуск после смены сети</string>
     <string name="telegram_no_clients">Telegram не подключается к прокси — проверьте, что он добавлен в Telegram</string>
@@ -152,6 +157,7 @@
     <string name="telegram_channel_tls">Cloudflare TLS 443</string>
     <string name="telegram_channel_http">Cloudflare HTTP 80</string>
     <string name="telegram_channel_direct">напрямую через WS</string>
+    <string name="telegram_channel_none">канал не выбран</string>
     <string name="telegram_channel_tls_short">TLS 443</string>
     <string name="telegram_channel_http_short">HTTP 80</string>
     <string name="telegram_channel_unknown">Сейчас: канал не выбран</string>
@@ -212,6 +218,21 @@
     <string name="battery_title">ФОНОВАЯ РАБОТА</string>
     <string name="battery_hint">Система ограничивает работу приложения в фоне: обход может отключаться сам. Разрешите работу без оптимизации батареи.</string>
     <string name="battery_button">Разрешить работу в фоне</string>
+
+    <!-- Сторонний VPN (блокировщик рекламы и подобные) -->
+    <string name="vpn_conflict_title">СТОРОННИЙ VPN</string>
+    <string name="vpn_conflict_hint">Включён сторонний VPN (%1$s). Пока он работает, обход и Telegram-прокси могут не работать. Отключите его и попробуйте снова.</string>
+    <string name="vpn_conflict_hint_generic">Включён сторонний VPN. Пока он работает, обход и Telegram-прокси могут не работать. Отключите его и попробуйте снова.</string>
+    <string name="vpn_conflict_always_on">Для другого приложения включён Always-on VPN (%1$s). Пока он включён, обход не сможет поднять свой туннель — отключите Always-on VPN в настройках VPN.</string>
+    <string name="vpn_conflict_always_on_generic">Для другого приложения включён Always-on VPN. Пока он включён, обход не сможет поднять свой туннель — отключите Always-on VPN в настройках VPN.</string>
+    <string name="vpn_conflict_button">Настройки VPN</string>
+    <string name="vpn_conflict_no_settings">Не удалось открыть настройки VPN — откройте их вручную</string>
+    <string name="vpn_conflict_blocked">Похоже, запуску мешает сторонний VPN (%1$s). Отключите его (и Always-on VPN для него) и нажмите «Подключить» снова.</string>
+    <string name="vpn_conflict_blocked_generic">Похоже, запуску мешает сторонний VPN. Отключите его (и Always-on VPN для него) и нажмите «Подключить» снова.</string>
+    <string name="vpn_conflict_revoked">Обход отключён: включился сторонний VPN (%1$s). Отключите его и включите обход снова.</string>
+    <string name="vpn_conflict_revoked_generic">Обход отключён: включился сторонний VPN. Отключите его и включите обход снова.</string>
+    <string name="telegram_conflict_hint">Сторонний VPN (%1$s) мешает прокси: соединения с Cloudflare не проходят. Отключите его и перезапустите прокси.</string>
+    <string name="telegram_conflict_hint_generic">Сторонний VPN мешает прокси: соединения с Cloudflare не проходят. Отключите его и перезапустите прокси.</string>
 
     <!-- Язык -->
     <string name="language_title">ЯЗЫК</string>

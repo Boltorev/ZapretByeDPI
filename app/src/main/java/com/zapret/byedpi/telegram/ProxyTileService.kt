@@ -63,5 +63,19 @@ class ProxyTileService : TileService() {
 
         /** Требуется ли перезапуск после смены канала (для тестов). */
         fun supported(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.N
+
+        /**
+         * Просит систему перерисовать плитку сразу, а не при следующем
+         * открытии шторки: состояние меняют и из приложения, и из уведомления.
+         */
+        fun refresh(context: android.content.Context) {
+            try {
+                TileService.requestListeningState(
+                    context,
+                    android.content.ComponentName(context, ProxyTileService::class.java)
+                )
+            } catch (_: Throwable) {
+            }
+        }
     }
 }

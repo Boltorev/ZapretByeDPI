@@ -82,6 +82,32 @@
                         android:textColor="@color/text_secondary"
                         android:textSize="11sp" />
 
+                    <!-- Последнее событие прокси: смена канала, перезапуск, подсказка -->
+                    <TextView
+                        android:id="@+id/tvTelegramEvent"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="12sp"
+                        android:visibility="gone"
+                        tools:text="Канал переключён на Cloudflare HTTP 80, прокси перезапущен" />
+
+                    <!--
+                      Предупреждение о стороннем VPN: блокировщик рекламы со своим
+                      локальным VpnService ломает соединения прокси с Cloudflare.
+                    -->
+                    <TextView
+                        android:id="@+id/tvTelegramConflict"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:textColor="@color/state_busy"
+                        android:textSize="12sp"
+                        android:textStyle="bold"
+                        android:visibility="gone"
+                        tools:text="Сторонний VPN (AdGuard) мешает прокси" />
+
                     <com.google.android.material.materialswitch.MaterialSwitch
                         android:id="@+id/swTelegramCf"
                         android:layout_width="match_parent"

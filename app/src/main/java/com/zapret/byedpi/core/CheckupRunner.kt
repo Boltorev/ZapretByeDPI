@@ -57,6 +57,23 @@ object CheckupRunner {
         }
 
         coroutineContext.ensureActive()
+        // 1.5. Сторонний VPN. Блокировщик рекламы (AdGuard и подобные) держит
+        // свой локальный VpnService и ломает обход/прокси — без этой строки
+        // выглядит так, будто «всё включено, но ничего не работает».
+        val conflict = VpnConflict.check(context)
+        if (conflict.detected) {
+            val culprit = VpnConflict.culprit(conflict)
+            lines += Line(
+                if (culprit != null) {
+                    "Сторонний VPN: $culprit — может мешать обходу"
+                } else {
+                    "Включён сторонний VPN — может мешать обходу"
+                },
+                false
+            )
+        }
+
+        coroutineContext.ensureActive()
         // 2. VPN.
         val vpn = VpnRuntime.state.value
         val vpnRunning = vpn.phase == VpnPhase.RUNNING
@@ -125,6 +142,12 @@ object CheckupRunner {
         )
 
         val verdict = when {
+            conflict.detected -> buildString {
+                append("Похоже, мешает сторонний VPN")
+                VpnConflict.culprit(conflict)?.let { append(" ($it)") }
+                append(". Пока он включён, обход и Telegram-прокси могут не работать — ")
+                append("отключите его и проверьте снова.")
+            }
             healthy -> "Всё работает: обход включён, сайты открываются."
             !vpnRunning && battery.not() ->
                 "Обход выключен, и системе разрешено душить фон. Включите обход и отключите оптимизацию батареи."

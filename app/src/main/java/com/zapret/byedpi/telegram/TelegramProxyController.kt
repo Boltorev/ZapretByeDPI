@@ -12,10 +12,13 @@ object TelegramProxyController {
 
     fun start(context: Context) {
         TelegramProxyService.start(context)
+        // Плитка в шторке должна показать новое состояние сразу.
+        ProxyTileService.refresh(context)
     }
 
     fun stop(context: Context) {
         TelegramProxyService.stop(context)
+        ProxyTileService.refresh(context)
     }
 
     /** Ссылка для ручного добавления прокси в Telegram. */

@@ -60,12 +60,17 @@
     <string name="notification_text_starting">Creating the VPN tunnel…</string>
     <string name="notification_text_running">VPN active · preset %1$s</string>
     <string name="notification_text_error">Error: %1$s</string>
+    <string name="notification_text_stopping">Stopping the tunnel…</string>
+    <string name="notification_text_stopped">DPI bypass is off</string>
     <string name="notification_action_stop">Stop</string>
 
     <!-- Problem notifications -->
     <string name="problem_channel_name">VPN problems</string>
     <string name="problem_channel_description">Errors and failures</string>
     <string name="problem_title">Problem</string>
+    <string name="proxy_problem_channel_name">Telegram proxy problems</string>
+    <string name="proxy_problem_channel_description">WS proxy errors and failures</string>
+    <string name="proxy_problem_title">Telegram proxy problem</string>
     <string name="event_strategy_changed">Strategy: %1$s · variant %2$d</string>
     <string name="event_network_restarted">Restarted after network change</string>
     <string name="telegram_no_clients">Telegram is not connecting to the proxy — make sure it was added in Telegram</string>
@@ -148,6 +153,7 @@
     <string name="telegram_channel_tls">Cloudflare TLS 443</string>
     <string name="telegram_channel_http">Cloudflare HTTP 80</string>
     <string name="telegram_channel_direct">direct over WS</string>
+    <string name="telegram_channel_none">channel not selected</string>
     <string name="telegram_channel_tls_short">TLS 443</string>
     <string name="telegram_channel_http_short">HTTP 80</string>
     <string name="telegram_channel_unknown">Now: channel not selected</string>
@@ -207,6 +213,21 @@
     <string name="battery_title">BACKGROUND WORK</string>
     <string name="battery_hint">The system limits background work: the bypass may turn off by itself. Allow the app to run without battery optimization.</string>
     <string name="battery_button">Allow background work</string>
+
+    <!-- Third-party VPN (ad blocker and similar) -->
+    <string name="vpn_conflict_title">THIRD-PARTY VPN</string>
+    <string name="vpn_conflict_hint">Another VPN is on (%1$s). While it runs, the bypass and the Telegram proxy may not work. Turn it off and try again.</string>
+    <string name="vpn_conflict_hint_generic">Another VPN is on. While it runs, the bypass and the Telegram proxy may not work. Turn it off and try again.</string>
+    <string name="vpn_conflict_always_on">Another app has Always-on VPN enabled (%1$s). While it is on, the bypass cannot bring up its tunnel — turn Always-on VPN off in the VPN settings.</string>
+    <string name="vpn_conflict_always_on_generic">Another app has Always-on VPN enabled. While it is on, the bypass cannot bring up its tunnel — turn Always-on VPN off in the VPN settings.</string>
+    <string name="vpn_conflict_button">VPN settings</string>
+    <string name="vpn_conflict_no_settings">Could not open the VPN settings — open them manually</string>
+    <string name="vpn_conflict_blocked">Another VPN seems to block the start (%1$s). Turn it off (and its Always-on VPN) and tap “Connect” again.</string>
+    <string name="vpn_conflict_blocked_generic">Another VPN seems to block the start. Turn it off (and its Always-on VPN) and tap “Connect” again.</string>
+    <string name="vpn_conflict_revoked">The bypass turned off: another VPN (%1$s) was enabled. Turn it off and start the bypass again.</string>
+    <string name="vpn_conflict_revoked_generic">The bypass turned off: another VPN was enabled. Turn it off and start the bypass again.</string>
+    <string name="telegram_conflict_hint">Another VPN (%1$s) blocks the proxy: connections to Cloudflare fail. Turn it off and restart the proxy.</string>
+    <string name="telegram_conflict_hint_generic">Another VPN blocks the proxy: connections to Cloudflare fail. Turn it off and restart the proxy.</string>
 
     <!-- Language -->
     <string name="language_title">LANGUAGE</string>

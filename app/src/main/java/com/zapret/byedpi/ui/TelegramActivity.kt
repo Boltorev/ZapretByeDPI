@@ -1,6 +1,7 @@
 package com.zapret.byedpi.ui
 
 import android.os.Bundle
+import android.view.View
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
@@ -8,6 +9,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.zapret.byedpi.R
+import com.zapret.byedpi.core.VpnConflict
 import com.zapret.byedpi.databinding.ActivityTelegramBinding
 import com.zapret.byedpi.telegram.TelegramPhase
 import com.zapret.byedpi.telegram.TelegramPrefs
@@ -110,6 +112,17 @@ class TelegramActivity : AppCompatActivity() {
             binding.tvTelegramSecret.text = getString(R.string.telegram_secret, secret)
         }
 
+        // Последнее событие прокси живёт здесь же, а не отдельной шторкой.
+        val event = state.lastEvent
+        if (event.isNullOrBlank()) {
+            binding.tvTelegramEvent.visibility = View.GONE
+        } else {
+            binding.tvTelegramEvent.visibility = View.VISIBLE
+            binding.tvTelegramEvent.text = event
+        }
+
+        refreshConflictHint(state)
+
         renderChannel(state)
 
         val active = state.phase == TelegramPhase.RUNNING ||
@@ -124,6 +137,26 @@ class TelegramActivity : AppCompatActivity() {
         binding.btnTelegramCopy.isEnabled = ready
         binding.btnTelegramApply.alpha = if (ready) 1f else 0.5f
         binding.btnTelegramCopy.alpha = if (ready) 1f else 0.5f
+    }
+
+    /**
+     * Предупреждение о стороннем VPN.
+     *
+     * Блокировщик рекламы (AdGuard и подобные) поднимает свой локальный
+     * VpnService: наш прокси поднимается, но соединения к Cloudflare не
+     * проходят. Говорим об этом прямо на экране, а не только в логах.
+     */
+    private fun refreshConflictHint(state: TelegramState) {
+        val report = VpnConflict.check(this)
+        val relevant = report.detected && state.phase != TelegramPhase.STOPPED
+        binding.tvTelegramConflict.visibility = if (relevant) View.VISIBLE else View.GONE
+        if (!relevant) return
+        val names = report.names.joinToString(", ")
+        binding.tvTelegramConflict.text = if (names.isNotBlank()) {
+            getString(R.string.telegram_conflict_hint, names)
+        } else {
+            getString(R.string.telegram_conflict_hint_generic)
+        }
     }
 
     /**

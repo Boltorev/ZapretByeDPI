@@ -60,12 +60,17 @@
     <string name="notification_text_starting">正在创建 VPN 隧道…</string>
     <string name="notification_text_running">VPN 已开启 · 预设 %1$s</string>
     <string name="notification_text_error">错误：%1$s</string>
+    <string name="notification_text_stopping">正在停止隧道…</string>
+    <string name="notification_text_stopped">DPI 绕过已关闭</string>
     <string name="notification_action_stop">停止</string>
 
     <!-- 问题通知 -->
     <string name="problem_channel_name">VPN 问题</string>
     <string name="problem_channel_description">错误与故障消息</string>
     <string name="problem_title">出现问题</string>
+    <string name="proxy_problem_channel_name">Telegram 代理问题</string>
+    <string name="proxy_problem_channel_description">WS 代理的错误与故障</string>
+    <string name="proxy_problem_title">Telegram 代理出现问题</string>
     <string name="event_strategy_changed">策略：%1$s · 方案 %2$d</string>
     <string name="event_network_restarted">网络变化后已重启</string>
     <string name="telegram_no_clients">Telegram 没有连接代理 — 请确认已在 Telegram 中添加该代理</string>
@@ -148,6 +153,7 @@
     <string name="telegram_channel_tls">Cloudflare TLS 443</string>
     <string name="telegram_channel_http">Cloudflare HTTP 80</string>
     <string name="telegram_channel_direct">直接通过 WS</string>
+    <string name="telegram_channel_none">未选择通道</string>
     <string name="telegram_channel_tls_short">TLS 443</string>
     <string name="telegram_channel_http_short">HTTP 80</string>
     <string name="telegram_channel_unknown">当前：尚未选择通道</string>
@@ -216,6 +222,21 @@
     <string name="battery_title">后台运行</string>
     <string name="battery_hint">系统限制了后台运行：绕过可能会自行关闭。请允许应用忽略电池优化。</string>
     <string name="battery_button">允许后台运行</string>
+
+    <!-- 第三方 VPN（广告拦截器等） -->
+    <string name="vpn_conflict_title">第三方 VPN</string>
+    <string name="vpn_conflict_hint">已开启其他 VPN（%1$s）。它运行期间，绕过和 Telegram 代理可能无法工作。请关闭后重试。</string>
+    <string name="vpn_conflict_hint_generic">已开启其他 VPN。它运行期间，绕过和 Telegram 代理可能无法工作。请关闭后重试。</string>
+    <string name="vpn_conflict_always_on">其他应用已启用始终开启 VPN（%1$s）。启用期间，绕过无法建立自己的隧道 — 请在 VPN 设置中关闭始终开启 VPN。</string>
+    <string name="vpn_conflict_always_on_generic">其他应用已启用始终开启 VPN。启用期间，绕过无法建立自己的隧道 — 请在 VPN 设置中关闭始终开启 VPN。</string>
+    <string name="vpn_conflict_button">VPN 设置</string>
+    <string name="vpn_conflict_no_settings">无法打开 VPN 设置 — 请手动打开</string>
+    <string name="vpn_conflict_blocked">启动似乎被其他 VPN（%1$s）阻止。请关闭它（以及它的始终开启 VPN）后再次点击「连接」。</string>
+    <string name="vpn_conflict_blocked_generic">启动似乎被其他 VPN 阻止。请关闭它（以及它的始终开启 VPN）后再次点击「连接」。</string>
+    <string name="vpn_conflict_revoked">绕过已关闭：启用了其他 VPN（%1$s）。请关闭它后重新启动绕过。</string>
+    <string name="vpn_conflict_revoked_generic">绕过已关闭：启用了其他 VPN。请关闭它后重新启动绕过。</string>
+    <string name="telegram_conflict_hint">其他 VPN（%1$s）妨碍代理：无法连接 Cloudflare。请关闭它并重启代理。</string>
+    <string name="telegram_conflict_hint_generic">其他 VPN 妨碍代理：无法连接 Cloudflare。请关闭它并重启代理。</string>
 
     <!-- 通知按钮 -->
     <string name="notification_action_restart">重启</string>

@@ -54,6 +54,7 @@ class BootReceiver : BroadcastReceiver() {
             AppLog.e(TAG, "Автозапуск VPN не удался: ${t.message}", t)
             NotificationHelper.notifyProblem(
                 context,
+                NotificationHelper.Target.VPN,
                 context.getString(com.zapret.byedpi.R.string.autostart_vpn_failed)
             )
         }
@@ -70,6 +71,7 @@ class BootReceiver : BroadcastReceiver() {
             AppLog.e(TAG, "Автозапуск прокси не удался: ${t.message}", t)
             NotificationHelper.notifyProblem(
                 context,
+                NotificationHelper.Target.PROXY,
                 context.getString(com.zapret.byedpi.R.string.autostart_proxy_failed)
             )
         }

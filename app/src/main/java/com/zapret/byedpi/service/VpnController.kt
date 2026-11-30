@@ -83,6 +83,8 @@ object VpnController {
                 )
             }
         }
+        // Плитка в шторке должна показать новое состояние сразу.
+        VpnTileService.refresh(context)
     }
 
     /**
@@ -104,5 +106,6 @@ object VpnController {
             AppLog.w(TAG, "startService(STOP) не сработал: ${e.message}. Пробуем stopService()")
             context.stopService(Intent(context, ZapretVpnService::class.java))
         }
+        VpnTileService.refresh(context)
     }
 }
