@@ -49,6 +49,7 @@ int hev_config_get_mapdns_port (void);
 int hev_config_get_mapdns_network (void);
 int hev_config_get_mapdns_netmask (void);
 int hev_config_get_mapdns_cache_size (void);
+int hev_config_get_mapdns_record (const char *name, unsigned int *ip);
 
 int hev_config_get_misc_task_stack_size (void);
 int hev_config_get_misc_wintun_ring_capacity (void);

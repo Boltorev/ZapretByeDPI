@@ -10,6 +10,7 @@ import com.zapret.byedpi.core.DomainStore
 import com.zapret.byedpi.core.EngineConfig
 import com.zapret.byedpi.core.NetworkDiagnostics
 import com.zapret.byedpi.core.Prefs
+import com.zapret.byedpi.core.SupercellDns
 import com.zapret.byedpi.core.VpnConfig
 import com.zapret.byedpi.core.VpnRuntime
 import com.zapret.byedpi.nativebridge.HevBridge
@@ -113,6 +114,13 @@ object LogExporter {
             appendLine("per-app mode: ${AppRules.mode()}")
             appendLine("per-app packages: ${AppRules.packages().size}")
             appendLine("user hosts: ${DomainStore.load(context).size}")
+            val supercellDns = SupercellDns.snapshot()
+            appendLine(
+                "supercell dns: enabled=${SupercellDns.enabled()} " +
+                    "records=${supercellDns.size} " +
+                    supercellDns.entries.joinToString { "${it.key}->${it.value}" }
+            )
+            appendLine("proxy via bypass: ${TelegramPrefs.viaBypass()}")
             val telegram = TelegramRuntime.state.value
             appendLine("telegram: ${telegram.phase} port=${telegram.port} error=${telegram.error}")
             appendLine("telegram channel: ${telegram.channel}")

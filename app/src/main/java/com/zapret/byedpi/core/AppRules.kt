@@ -14,8 +14,10 @@ enum class AppMode {
  *   app_mode = ALL / ONLY / EXCEPT
  *   app_packages = package1\npackage2\n...
  *
- * Само приложение в список не попадает: оно всегда исключено из VPN,
- * иначе hev/ciadpi уйдут в собственный TUN.
+ * Само приложение в список не попадает: по умолчанию оно исключено из VPN,
+ * иначе hev/ciadpi уйдут в собственный TUN. Режим «прокси через обход»
+ * (TelegramPrefs.viaBypass) включает приложение в VPN — тогда сокеты
+ * ciadpi защищает protect-сервер.
  */
 object AppRules {
     private const val KEY_MODE = "app_mode"

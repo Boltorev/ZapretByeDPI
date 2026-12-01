@@ -26,11 +26,14 @@ import com.zapret.byedpi.core.NetworkDiagnostics
 import com.zapret.byedpi.core.PortPicker
 import com.zapret.byedpi.core.ProbeFailure
 import com.zapret.byedpi.core.ProbeResult
+import com.zapret.byedpi.core.SupercellDns
 import com.zapret.byedpi.core.VpnConfig
 import com.zapret.byedpi.core.VpnConflict
 import com.zapret.byedpi.core.VpnPhase
 import com.zapret.byedpi.core.VpnRuntime
 import com.zapret.byedpi.core.VpnState
+import com.zapret.byedpi.telegram.TelegramPrefs
+import com.zapret.byedpi.telegram.TelegramProxyService
 import com.zapret.byedpi.util.NotificationHelper
 import java.io.File
 import java.io.IOException
@@ -49,9 +52,12 @@ import java.util.concurrent.atomic.AtomicBoolean
  *              → libbyedpi.so (ciadpi как отдельный процесс)
  *              → интернет
  *
- * Само приложение исключено из VPN через addDisallowedApplication(),
+ * Обычно само приложение исключено из VPN через addDisallowedApplication(),
  * поэтому его сокеты и сокеты дочернего ciadpi не заворачиваются в TUN.
- * Для ciadpi дополнительно работает --protect-path.
+ * Для ciadpi дополнительно работает --protect-path. Исключение — режим
+ * «Telegram-прокси через обход»: тогда приложение, наоборот, включается
+ * в VPN, чтобы соединения прокси к Cloudflare получили обход DPI; сокеты
+ * ciadpi в этом режиме защищает protect-сервер.
  *
  * Запуск/остановка движка выполняются в отдельном однопоточном executor,
  * чтобы не блокировать main thread (ожидание SOCKS-порта, остановка процесса).
@@ -134,6 +140,17 @@ class ZapretVpnService : VpnService() {
 
     @Volatile
     private var userHosts: List<String> = emptyList()
+
+    /** Статические DNS-записи для игр Supercell (host -> IPv4 прокси). */
+    @Volatile
+    private var supercellMapDns: Map<String, String> = emptyMap()
+
+    /**
+     * Аварийный откат: включать себя в VPN нельзя (protect не работает).
+     * Тогда пересоздаём TUN с обычным исключением себя.
+     */
+    @Volatile
+    private var forceExcludeSelf = false
 
     private val stopEnqueued = AtomicBoolean(false)
 
@@ -312,6 +329,7 @@ class ZapretVpnService : VpnService() {
     private fun startEngineBlocking() {
         try {
             if (stopping) return
+            forceExcludeSelf = false
 
             // 0. Порт SOCKS5 и уборка прошлых процессов.
             //
@@ -353,6 +371,39 @@ class ZapretVpnService : VpnService() {
             }
 
             if (stopping) return
+
+            // 1b. DNS для Clash of Clans / Clash Royale / Brawl Stars.
+            //     Спрашиваем dns.nullsproxy.com по DoT/DoH и отдаём hev готовые
+            //     записи: иначе игры из РФ/Беларуси упираются в гео-блокировку,
+            //     и обычный обход DPI тут не помогает.
+            val gamesInstalled = SupercellDns.hasInstalledGame(this)
+            supercellMapDns = if (SupercellDns.enabled() && gamesInstalled) {
+                try {
+                    SupercellDns.prepareBlocking()
+                } catch (t: Throwable) {
+                    AppLog.w(TAG, "DNS Supercell не подготовлен: ${t.message}")
+                    emptyMap()
+                }
+            } else {
+                emptyMap()
+            }
+            if (SupercellDns.enabled()) {
+                if (!gamesInstalled) {
+                    AppLog.i(TAG, "DNS Supercell: игры не установлены — обычный DNS")
+                } else if (supercellMapDns.isEmpty()) {
+                    AppLog.w(
+                        TAG,
+                        "DNS Supercell включён, но записи не получены — " +
+                            "игры пойдут по обычному DNS"
+                    )
+                } else {
+                    AppLog.i(
+                        TAG,
+                        "DNS Supercell: ${supercellMapDns.size} записей, " +
+                            "mapdns ${VpnConfig.MAPDNS_ADDRESS}"
+                    )
+                }
+            }
 
             // 2. Подбираем стратегию по реальному TLS через SOCKS.
             //    Пока VPN не поднят, проба идёт напрямую и не зависит от TUN.
@@ -579,9 +630,40 @@ class ZapretVpnService : VpnService() {
 
             // 3. Создаём TUN. Весь трафик, кроме нашего UID, идёт в него.
             //    При null — одна повторная попытка и понятная ошибка.
-            val pfd = establishTunnel()
+            var pfd = establishTunnel()
+
+            /*
+             * Если мы включили себя в VPN ради прокси, обязана работать
+             * защита сокетов. Иначе исходящие ciadpi уйдут обратно в TUN
+             * и получится петля: интернет «есть», но ничего не открывается.
+             * Проверяем protect() на настоящем сокете сразу после establish
+             * и при неудаче пересоздаём TUN уже без себя.
+             */
+            if (TelegramPrefs.viaBypass() && protectServer != null &&
+                !forceExcludeSelf && !canProtectSockets()
+            ) {
+                AppLog.w(
+                    TAG,
+                    "protect() не работает — пересоздаю TUN без включения приложения " +
+                        "в VPN (прокси пойдёт напрямую)"
+                )
+                forceExcludeSelf = true
+                try {
+                    pfd.close()
+                } catch (_: Throwable) {
+                }
+                tunnel = null
+                pfd = establishTunnel()
+            }
             tunnel = pfd
             AppLog.i(TAG, "TUN создан, fd=${pfd.fd}")
+            AppLog.i(
+                TAG,
+                "Маршрут: приложение в VPN=${TelegramPrefs.viaBypass() && !forceExcludeSelf}, " +
+                    "protect=${protectServer != null}, " +
+                    "mapdns=${supercellMapDns.size} записей, " +
+                    "DNS=${if (supercellMapDns.isNotEmpty()) VpnConfig.MAPDNS_ADDRESS else "публичный"}"
+            )
 
             if (stopping) return
 
@@ -590,7 +672,13 @@ class ZapretVpnService : VpnService() {
             socks.onStopped = { code ->
                 onEngineFailed("hev завершился сам (code=$code)")
             }
-            socks.start(pfd.fd, EngineConfig.tun2SocksConfig(filesDir))
+            socks.start(
+                pfd.fd,
+                EngineConfig.tun2SocksConfig(
+                    filesDir,
+                    if (SupercellDns.enabled()) supercellMapDns else emptyMap()
+                )
+            )
             tun2Socks = socks
 
             // Даём hev шанс сразу сообщить об ошибке (например, кривой конфиг).
@@ -616,6 +704,13 @@ class ZapretVpnService : VpnService() {
             // Туннель поднялся — старая ошибка больше не актуальна.
             NotificationHelper.clearProblem(this, NotificationHelper.Target.VPN)
             AppLog.i(TAG, "VPN работает: TUN → hev → SOCKS5 → ciadpi (${selected.name})")
+            /*
+             * Если прокси уже запущен, его старые соединения установлены
+             * напрямую. Теперь маршрут другой — просим переподключиться.
+             */
+            if (TelegramPrefs.viaBypass()) {
+                TelegramProxyService.reload(this)
+            }
             startAutoRotator()
         } catch (t: Throwable) {
             val base = t.message ?: t.javaClass.simpleName
@@ -986,10 +1081,20 @@ class ZapretVpnService : VpnService() {
             builder.addRoute("::", 0)
         }
 
-        builder.addDnsServer(VpnConfig.DNS_PRIMARY)
-        builder.addDnsServer(VpnConfig.DNS_SECONDARY)
-        builder.addDnsServer(VpnConfig.DNS_TERTIARY)
-        builder.addDnsServer(VpnConfig.DNS_QUATERNARY)
+        if (SupercellDns.enabled() && supercellMapDns.isNotEmpty()) {
+            /*
+             * «Внутренний» DNS mapdns: он отвечает за игровые хосты
+             * Supercell реальными адресами прокси Null's Proxy, а
+             * остальным именам выдаёт fake-IP, который hev превращает
+             * обратно в имя при соединении.
+             */
+            builder.addDnsServer(VpnConfig.MAPDNS_ADDRESS)
+        } else {
+            builder.addDnsServer(VpnConfig.DNS_PRIMARY)
+            builder.addDnsServer(VpnConfig.DNS_SECONDARY)
+            builder.addDnsServer(VpnConfig.DNS_TERTIARY)
+            builder.addDnsServer(VpnConfig.DNS_QUATERNARY)
+        }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             builder.setMetered(false)
@@ -1071,28 +1176,57 @@ class ZapretVpnService : VpnService() {
 
     /**
      * Per-App VPN:
-     *   ALL    — все приложения, само приложение исключено;
-     *   ONLY   — только выбранные (само приложение не входит);
-     *   EXCEPT — все, кроме выбранных; само приложение исключено.
+     *   ALL    — все приложения;
+     *   ONLY   — только выбранные;
+     *   EXCEPT — все, кроме выбранных.
      *
-     * Если после фильтрации не осталось ни одного пакета, откатываемся
-     * в ALL: пустой allowed-list в Android означает «все приложения»,
-     * и мы получили бы петлю hev → TUN.
+     * Обычно само приложение исключено из VPN (addDisallowedApplication),
+     * иначе сокеты hev/ciadpi уйдут в собственный TUN. Но у Telegram-прокси
+     * обратная задача: на заблокированных сетях его соединения к Cloudflare
+     * должны идти через тот же обход DPI. Поэтому при включённой настройке
+     * «прокси через обход» мы НЕ исключаем себя, а защищаем уязвимые сокеты
+     * через protect-сервер (ciadpi) — он запускается раньше туннеля.
+     *
+     * Если protect-сервер не поднялся, включение себя в VPN дало бы петлю,
+     * поэтому в этом случае откатываемся к прежнему поведению.
      */
     private fun applyPerAppRules(builder: Builder) {
         val mode = AppRules.mode()
         val selected = AppRules.packages().filter { it != packageName }
+        val viaBypassWanted = TelegramPrefs.viaBypass()
+        val viaBypass = viaBypassWanted && protectServer != null && !forceExcludeSelf
+        // Игры Supercell должны остаться в VPN: иначе mapdns не сможет
+        // подменить им адрес игрового сервера на прокси Null's Proxy.
+        val keepGames = SupercellDns.enabled()
+        if (viaBypassWanted && !viaBypass) {
+            AppLog.w(
+                TAG,
+                "Прокси через обход включён, но protect-сервер не готов — " +
+                    "приложение останется вне VPN (прокси пойдёт напрямую)"
+            )
+        }
+        if (viaBypass) {
+            AppLog.i(
+                TAG,
+                "Прокси через обход: ZapretByeDPI включён в VPN, " +
+                    "соединения прокси получат обход DPI"
+            )
+        }
 
         when (mode) {
             AppMode.ALL -> {
-                excludeSelf(builder)
-                AppLog.i(TAG, "Per-App: все приложения (кроме самого ZapretByeDPI)")
+                if (viaBypass) {
+                    AppLog.i(TAG, "Per-App: все приложения, включая прокси")
+                } else {
+                    excludeSelf(builder)
+                    AppLog.i(TAG, "Per-App: все приложения (кроме самого ZapretByeDPI)")
+                }
             }
 
             AppMode.ONLY -> {
                 if (selected.isEmpty()) {
                     AppLog.w(TAG, "Per-App ONLY: список пуст, откат в ALL")
-                    excludeSelf(builder)
+                    if (!viaBypass) excludeSelf(builder)
                 } else {
                     var added = 0
                     for (pkg in selected) {
@@ -1103,23 +1237,51 @@ class ZapretVpnService : VpnService() {
                             AppLog.w(TAG, "Per-App: нет пакета $pkg")
                         }
                     }
+                    if (keepGames) {
+                        // Без игр в VPN DNS-обход Supercell не сработает.
+                        for (pkg in SupercellDns.PACKAGES) {
+                            if (pkg in selected) continue
+                            try {
+                                builder.addAllowedApplication(pkg)
+                                added++
+                                AppLog.i(TAG, "Per-App ONLY: $pkg добавлен для DNS Supercell")
+                            } catch (_: PackageManager.NameNotFoundException) {
+                                // Игра не установлена — ничего страшного.
+                            }
+                        }
+                    }
+                    if (viaBypass) {
+                        // Свой пакет тоже должен попасть в allowed-list,
+                        // иначе прокси не увидит туннель.
+                        try {
+                            builder.addAllowedApplication(packageName)
+                            added++
+                        } catch (e: PackageManager.NameNotFoundException) {
+                            AppLog.w(TAG, "Per-App: не удалось добавить свой пакет: ${e.message}")
+                        }
+                    }
                     if (added == 0) {
                         AppLog.w(TAG, "Per-App ONLY: ни один пакет не добавлен, откат в ALL")
-                        excludeSelf(builder)
+                        if (!viaBypass) excludeSelf(builder)
                     } else {
-                        // В ONLY-режиме само приложение уже не входит в allowed-list.
-                        // addDisallowedApplication() здесь нельзя: Android запрещает
-                        // смешивать allowed и disallowed (в логе было
-                        // "addAllowedApplication already called").
                         AppLog.i(TAG, "Per-App ONLY: включено пакетов $added")
                     }
                 }
             }
 
             AppMode.EXCEPT -> {
-                excludeSelf(builder)
+                if (!viaBypass) excludeSelf(builder)
                 var added = 0
                 for (pkg in selected) {
+                    if (keepGames && pkg in SupercellDns.PACKAGES) {
+                        // Игру нельзя исключать: иначе она не получит
+                        // подменённый DNS и упрётся в гео-блокировку.
+                        AppLog.w(
+                            TAG,
+                            "Per-App EXCEPT: $pkg оставлен в VPN для DNS Supercell"
+                        )
+                        continue
+                    }
                     try {
                         builder.addDisallowedApplication(pkg)
                         added++
@@ -1132,8 +1294,25 @@ class ZapretVpnService : VpnService() {
         }
     }
 
-    private fun excludeSelf(builder: Builder) {
-        try {
+    /**
+     * Проверяет, что VpnService.protect() реально работает.
+     *
+     * Нужно перед тем, как включать собственный UID в VPN: если protect
+     * молча не срабатывает, исходящие ciadpi заворачиваются в TUN и
+     * получается петля. Проверяем на настоящем UDP-сокете.
+     */
+    private fun canProtectSockets(): Boolean = try {
+        java.net.DatagramSocket().use { socket ->
+            val ok = protect(socket)
+            if (!ok) AppLog.w(TAG, "protect(DatagramSocket) вернул false")
+            ok
+        }
+    } catch (t: Throwable) {
+        AppLog.w(TAG, "Проверка protect() не удалась: ${t.message}")
+        false
+    }
+
+    private fun excludeSelf(builder: Builder) {        try {
             builder.addDisallowedApplication(packageName)
             AppLog.i(TAG, "Своё приложение исключено из VPN (защита от петли)")
         } catch (e: PackageManager.NameNotFoundException) {

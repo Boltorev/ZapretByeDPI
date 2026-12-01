@@ -549,7 +549,10 @@ object EngineConfig {
      * mtu совпадает с VpnConfig.MTU. log-file пишется в filesDir,
      * чтобы при сбое можно было посмотреть причину.
      */
-    fun tun2SocksConfig(filesDir: File): String {
+    fun tun2SocksConfig(
+        filesDir: File,
+        mapDnsRecords: Map<String, String> = emptyMap()
+    ): String {
         val logPath = File(filesDir, "hev.log").absolutePath
         return buildString {
             appendLine("tunnel:")
@@ -567,6 +570,25 @@ object EngineConfig {
             appendLine("  address: $SOCKS_HOST")
             appendLine("  port: $SOCKS_PORT")
             appendLine("  udp: udp")
+            if (mapDnsRecords.isNotEmpty()) {
+                /*
+                 * DNS-режим для игр Supercell. hev перехватывает DNS-запросы,
+                 * ушедшие на MAPDNS_ADDRESS: статические записи ниже (адреса
+                 * прокси Null's Proxy) — для игровых хостов, остальным именам
+                 * выдаётся fake-IP из 198.18.0.0/15, который при соединении
+                 * превращается обратно в имя и разрешается через ciadpi.
+                 */
+                appendLine("mapdns:")
+                appendLine("  address: ${VpnConfig.MAPDNS_ADDRESS}")
+                appendLine("  port: 53")
+                appendLine("  network: ${VpnConfig.MAPDNS_NETWORK}")
+                appendLine("  netmask: ${VpnConfig.MAPDNS_NETMASK}")
+                appendLine("  cache-size: 1024")
+                appendLine("mapdns-records:")
+                for ((host, ip) in mapDnsRecords) {
+                    appendLine("  $host: $ip")
+                }
+            }
         }
     }
 }

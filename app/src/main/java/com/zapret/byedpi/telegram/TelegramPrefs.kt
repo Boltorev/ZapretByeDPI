@@ -10,6 +10,16 @@ object TelegramPrefs {
     private const val KEY_CF = "tg_cf_enabled"
 
     /**
+     * Гнать соединения прокси через локальный обход DPI.
+     *
+     * По умолчанию ВЫКЛЮЧЕНО: прокси ходит напрямую и не зависит от VPN.
+     * На части сетей маршрут через туннель ломает соединения к Cloudflare
+     * (desync/фильтры), поэтому включать стоит только если прямой прокси
+     * не работает, а обход — работает.
+     */
+    private const val KEY_VIA_BYPASS = "tg_via_bypass"
+
+    /**
      * Транспорт до Cloudflare: TLS на 443 или «голый» HTTP на 80.
      *
      * В библиотеке есть вызов SetDisableSecure(), который переключает
@@ -44,6 +54,13 @@ object TelegramPrefs {
 
     fun setCfEnabled(enabled: Boolean) {
         Prefs.putString(KEY_CF, if (enabled) "1" else "0")
+    }
+
+    /** Прокси через обход DPI (см. [KEY_VIA_BYPASS]). По умолчанию — нет. */
+    fun viaBypass(): Boolean = Prefs.getBool(KEY_VIA_BYPASS, false)
+
+    fun setViaBypass(enabled: Boolean) {
+        Prefs.putBool(KEY_VIA_BYPASS, enabled)
     }
 
     private fun secureKey(kind: String) = "${KEY_SECURE_SUFFIX}_$kind"

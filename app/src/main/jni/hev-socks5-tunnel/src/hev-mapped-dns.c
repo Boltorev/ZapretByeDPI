@@ -16,6 +16,7 @@
 #include <hev-memory-allocator.h>
 
 #include "hev-logger.h"
+#include "hev-config.h"
 
 #include "hev-mapped-dns.h"
 
@@ -275,13 +276,25 @@ hev_mapped_dns_handle (HevMappedDNS *self, void *req, int qlen, void *res,
             return -1;
 
         if ((read_u16 (&rb[off + 0]) == 1) && (read_u16 (&rb[off + 2]) == 1)) {
+            unsigned int static_ip;
             int idx;
 
-            idx = hev_mapped_dns_find (self, name);
-            if (idx >= 0) {
+            /*
+             * Статическая запись: реальный адрес прокси-сервера (например,
+             * Null's Proxy для игр Supercell). Остальным именам — fake-IP,
+             * который hev превращает обратно в имя при соединении.
+             */
+            if (hev_config_get_mapdns_record (name, &static_ip)) {
                 ipo[ipn] = noff;
-                ips[ipn] = self->net | idx;
+                ips[ipn] = (int)static_ip;
                 ipn++;
+            } else {
+                idx = hev_mapped_dns_find (self, name);
+                if (idx >= 0) {
+                    ipo[ipn] = noff;
+                    ips[ipn] = self->net | idx;
+                    ipn++;
+                }
             }
         }
 

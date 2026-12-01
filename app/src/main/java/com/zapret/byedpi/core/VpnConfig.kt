@@ -38,6 +38,20 @@ object VpnConfig {
     const val DNS_TERTIARY = "9.9.9.9"
     const val DNS_QUATERNARY = "77.88.8.8"
 
+    /**
+     * Адрес «внутреннего» DNS для режима mapdns.
+     *
+     * Это НЕ адрес TUN (10.10.10.10), иначе пакеты доставлялись бы локально
+     * и не доходили до hev. 10.10.10.1 уходит в туннель, где hev-socks5-tunnel
+     * перехватывает DNS и отвечает сам: для игр Supercell — реальными
+     * адресами прокси Null's Proxy, для остальных — fake-IP.
+     */
+    const val MAPDNS_ADDRESS = "10.10.10.1"
+
+    /** Диапазон fake-IP для mapdns (benchmarking, ни с чем не пересекается). */
+    const val MAPDNS_NETWORK = "198.18.0.0"
+    const val MAPDNS_NETMASK = "255.254.0.0"
+
     /** Имя TUN-интерфейса для отображения в UI. */
     const val TUN_NAME = "tun0"
 }

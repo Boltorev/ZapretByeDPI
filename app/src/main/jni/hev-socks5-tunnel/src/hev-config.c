@@ -41,6 +41,21 @@ static int mapdns_network;
 static int mapdns_netmask;
 static int mapdns_cache_size;
 
+/*
+ * Статические A-записи mapdns: «host -> IPv4».
+ *
+ * Нужны, чтобы отдавать игре адрес прокси-сервера (например, Null's Proxy
+ * для Supercell) вместо fake-IP. Инициализируются из секции YAML
+ * `mapdns-records`, её формирует приложение.
+ */
+#define MAPDNS_RECORDS_MAX 32
+static struct
+{
+    char *name;
+    unsigned int ip;
+} mapdns_records[MAPDNS_RECORDS_MAX];
+static int mapdns_records_count;
+
 static char log_file[1024];
 static char pid_file[1024];
 static int max_session_count;
@@ -368,6 +383,49 @@ hev_config_parse_mapdns (yaml_document_t *doc, yaml_node_t *base)
 }
 
 static int
+hev_config_parse_mapdns_records (yaml_document_t *doc, yaml_node_t *base)
+{
+    yaml_node_pair_t *pair;
+
+    if (!base || YAML_MAPPING_NODE != base->type)
+        return -1;
+
+    for (pair = base->data.mapping.pairs.start;
+         pair < base->data.mapping.pairs.top; pair++) {
+        yaml_node_t *kn, *vn;
+        const char *name, *value;
+        unsigned int addr;
+
+        if (mapdns_records_count >= MAPDNS_RECORDS_MAX)
+            break;
+        if (!pair->key || !pair->value)
+            continue;
+
+        kn = yaml_document_get_node (doc, pair->key);
+        vn = yaml_document_get_node (doc, pair->value);
+        if (!kn || !vn || YAML_SCALAR_NODE != kn->type ||
+            YAML_SCALAR_NODE != vn->type)
+            continue;
+
+        name = (const char *)kn->data.scalar.value;
+        value = (const char *)vn->data.scalar.value;
+        if (!name || !name[0] || !value)
+            continue;
+        if (inet_pton (AF_INET, value, &addr) != 1)
+            continue;
+
+        mapdns_records[mapdns_records_count].name = strdup (name);
+        if (!mapdns_records[mapdns_records_count].name)
+            break;
+        /* htonl/ntohl: mapdns пишет ответ вручную как big-endian. */
+        mapdns_records[mapdns_records_count].ip = ntohl (addr);
+        mapdns_records_count++;
+    }
+
+    return 0;
+}
+
+static int
 hev_config_parse_log_level (const char *value)
 {
     if (0 == strcmp (value, "debug"))
@@ -486,6 +544,8 @@ hev_config_parse_doc (yaml_document_t *doc)
             res = hev_config_parse_socks5 (doc, node);
         else if (0 == strcmp (key, "mapdns"))
             res = hev_config_parse_mapdns (doc, node);
+        else if (0 == strcmp (key, "mapdns-records"))
+            res = hev_config_parse_mapdns_records (doc, node);
         else if (0 == strcmp (key, "misc"))
             res = hev_config_parse_misc (doc, node);
 
@@ -547,6 +607,13 @@ hev_config_reset (void)
     mapdns_network = 0;
     mapdns_netmask = 0;
     mapdns_cache_size = 0;
+
+    for (int i = 0; i < mapdns_records_count; i++) {
+        free (mapdns_records[i].name);
+        mapdns_records[i].name = NULL;
+        mapdns_records[i].ip = 0;
+    }
+    mapdns_records_count = 0;
 
     max_session_count = 0;
     task_stack_size = 86016;
@@ -737,6 +804,25 @@ int
 hev_config_get_mapdns_cache_size (void)
 {
     return mapdns_cache_size;
+}
+
+int
+hev_config_get_mapdns_record (const char *name, unsigned int *ip)
+{
+    int i;
+
+    if (!name || !ip)
+        return 0;
+
+    for (i = 0; i < mapdns_records_count; i++) {
+        if (mapdns_records[i].name &&
+            0 == strcmp (mapdns_records[i].name, name)) {
+            *ip = mapdns_records[i].ip;
+            return 1;
+        }
+    }
+
+    return 0;
 }
 
 int

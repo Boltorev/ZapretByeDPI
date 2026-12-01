@@ -218,6 +218,7 @@
     <string name="battery_title">ФОНОВАЯ РАБОТА</string>
     <string name="battery_hint">Система ограничивает работу приложения в фоне: обход может отключаться сам. Разрешите работу без оптимизации батареи.</string>
     <string name="battery_button">Разрешить работу в фоне</string>
+    <string name="battery_dismiss">Скрыть</string>
 
     <!-- Сторонний VPN (блокировщик рекламы и подобные) -->
     <string name="vpn_conflict_title">СТОРОННИЙ VPN</string>
@@ -248,4 +249,19 @@
     <string name="notification_action_channel">Сменить канал</string>
     <string name="language_save">Сохранить язык</string>
     <string name="language_saved">Язык сохранён</string>
+
+    <!-- FAQ на главном экране -->
+    <string name="faq_button">FAQ</string>
+    <string name="faq_title">Что это за приложение</string>
+    <string name="faq_text">Это не анониматор и не VPN-сервис.\n\n• IP-адрес не меняется: сайты, банки и сервисы видят ваш настоящий адрес и страну.\n• Трафик не идёт через чужие серверы: обход работает прямо на телефоне.\n• Приложение обходит DPI-блокировки провайдера (YouTube, Discord, Telegram и т. п.), но не запреты по IP или геолокации.\n• Telegram-прокси тоже локальный: он переупаковывает трафик в WebSocket и не скрывает IP.\n\nИгры Supercell (Clash of Clans, Clash Royale, Brawl Stars)\nДля них включается отдельный DNS dns.nullsproxy.com: он подменяет адрес игрового сервера на прокси Null\'s Proxy. Это единственное исключение: игровой трафик идёт через прокси Null\'s Team (Швейцария/Нидерланды), поэтому в бою возможен повышенный пинг. Игры должны оставаться внутри VPN — иначе DNS не применится.\n\nЧего приложение не делает: не меняет страну и IP, не обходит блокировки по IP, не защищает от слежки сайтов и не заменяет полноценный VPN.</string>
+
+    <!-- Сеть и DNS -->
+    <string name="network_title">СЕТЬ И DNS</string>
+    <string name="supercell_dns_title">DNS для игр Supercell</string>
+    <string name="supercell_dns_hint">Clash of Clans, Clash Royale и Brawl Stars подключаются через dns.nullsproxy.com — без настройки Private DNS в телефоне. Если «Персональный DNS» уже включён с другим сервером, выключите его: иначе система обойдёт подмену. Игры должны оставаться внутри VPN.</string>
+    <string name="supercell_dns_saved">DNS для Supercell обновлён. Перезапустите обход, чтобы применить.</string>
+    <string name="proxy_bypass_title">Telegram-прокси через обход DPI</string>
+    <string name="proxy_bypass_hint">Маршрут прокси через туннель. На части сетей Cloudflare через обход не открывается — если при включённом VPN прокси перестал работать, выключите эту настройку.</string>
+    <string name="proxy_bypass_saved">Режим прокси сохранён. Перезапустите обход и прокси.</string>
+    <string name="telegram_needs_vpn">Прокси работает без обхода DPI. На заблокированных сетях включите «Обход DPI»: прокси ходит к Cloudflare через туннель.</string>
 </resources>

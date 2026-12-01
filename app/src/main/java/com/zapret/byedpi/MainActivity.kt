@@ -67,6 +67,12 @@ class MainActivity : AppCompatActivity() {
     companion object {
         private const val TAG = "MainActivity"
         private const val LOG_PREVIEW_LINES = 6
+
+        /** Пользователь уже отправлял запрос на работу в фоне. */
+        private const val KEY_BATTERY_REQUESTED = "battery_banner_requested"
+
+        /** Плашку про фон скрыли вручную или после запроса. */
+        private const val KEY_BATTERY_DISMISSED = "battery_banner_dismissed"
     }
 
     private lateinit var binding: ActivityMainBinding
@@ -153,11 +159,28 @@ class MainActivity : AppCompatActivity() {
             AppLog.clear()
             AppLog.i(TAG, "Журнал очищен")
         }
-        binding.btnBatteryFix.setOnClickListener { PowerHelper.requestIgnore(this) }
+        binding.btnBatteryFix.setOnClickListener {
+            com.zapret.byedpi.core.Prefs.putBool(KEY_BATTERY_REQUESTED, true)
+            PowerHelper.requestIgnore(this)
+            /*
+             * На Xiaomi/Huawei системная проверка «не оптимизировать» иногда
+             * остаётся false даже после разрешения (разрешение выдаётся в их
+             * собственных настройках). Поэтому после возврата из диалога
+             * перепроверяем и, если система всё ещё говорит «оптимизировать»,
+             * плашку всё равно убираем: пользователь уже сделал шаг.
+             */
+            binding.cardBattery.postDelayed({ refreshBatteryBanner() }, 1_800L)
+        }
+        binding.btnBatteryDismiss.setOnClickListener {
+            com.zapret.byedpi.core.Prefs.putBool(KEY_BATTERY_DISMISSED, true)
+            refreshBatteryBanner()
+        }
 
         binding.btnVpnConflictFix.setOnClickListener { openVpnSettings() }
 
         binding.btnCheckup.setOnClickListener { runCheckup() }
+
+        binding.btnFaq.setOnClickListener { showFaq() }
 
         // Первичная отрисовка до подписки на Flow — чтобы не было мигания.
         currentState = VpnRuntime.state.value
@@ -218,6 +241,12 @@ class MainActivity : AppCompatActivity() {
         // И не включил ли пользователь (или система) сторонний VPN.
         refreshVpnConflictBanner()
         refreshBatteryBanner()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        // Возврат из системных настроек батареи: проверяем ещё раз.
+        if (hasFocus) refreshBatteryBanner()
     }
 
     private fun observeRuntime() {
@@ -460,7 +489,17 @@ class MainActivity : AppCompatActivity() {
     /** Баннер «система душит фон» показываем только когда это действительно так. */
     private fun refreshBatteryBanner() {
         val ok = PowerHelper.isIgnoringBatteryOptimizations(this)
-        binding.cardBattery.visibility = if (ok) View.GONE else View.VISIBLE
+        val requested = com.zapret.byedpi.core.Prefs.getBool(KEY_BATTERY_REQUESTED, false)
+        val dismissed = com.zapret.byedpi.core.Prefs.getBool(KEY_BATTERY_DISMISSED, false)
+        if (!ok && requested && !dismissed) {
+            // Пользователь уже отправлял запрос: на части прошивок системная
+            // проверка не обновляется. Не висим с плашкой — фиксируем как
+            // «запрошено» и больше не показываем.
+            AppLog.i(TAG, "Плашка батареи: запрос уже отправлялся, скрываю")
+            com.zapret.byedpi.core.Prefs.putBool(KEY_BATTERY_DISMISSED, true)
+        }
+        val hide = ok || com.zapret.byedpi.core.Prefs.getBool(KEY_BATTERY_DISMISSED, false)
+        binding.cardBattery.visibility = if (hide) View.GONE else View.VISIBLE
     }
 
     /** Был ли конфликт с чужим VPN зафиксирован в журнале в этот заход. */
@@ -508,6 +547,20 @@ class MainActivity : AppCompatActivity() {
             }
         }
         Toast.makeText(this, R.string.vpn_conflict_no_settings, Toast.LENGTH_LONG).show()
+    }
+
+    /**
+     * FAQ по кнопке в правом верхнем углу.
+     *
+     * Главный вопрос, который возникает у новых пользователей: «это VPN?
+     * он меняет IP?». Отвечаем прямо, чтобы не было ложных ожиданий.
+     */
+    private fun showFaq() {
+        AlertDialog.Builder(this)
+            .setTitle(R.string.faq_title)
+            .setMessage(R.string.faq_text)
+            .setPositiveButton(android.R.string.ok, null)
+            .show()
     }
 
     /**

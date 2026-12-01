@@ -29,6 +29,14 @@ class TelegramProxyService : Service() {
         const val ACTION_START = "com.zapret.byedpi.telegram.START"
         const val ACTION_STOP = "com.zapret.byedpi.telegram.STOP"
 
+        /**
+         * Перезапуск уже работающего прокси без остановки службы.
+         *
+         * Нужен, когда включили обход DPI: старые соединения прокси успели
+         * установиться напрямую, а новые должны идти уже через туннель.
+         */
+        const val ACTION_RELOAD = "com.zapret.byedpi.telegram.RELOAD"
+
         /** Ручной выбор канала: extra [EXTRA_SECURE] = true (TLS 443) / false (HTTP 80). */
         const val ACTION_SET_CHANNEL = "com.zapret.byedpi.telegram.SET_CHANNEL"
         const val EXTRA_SECURE = "secure"
@@ -57,6 +65,16 @@ class TelegramProxyService : Service() {
 
         /** Застои, разнесённые дальше этого окна, считаются заново. */
         private const val STALL_RESET_MS = 30 * 60_000L
+
+        /**
+         * Сколько живёт временное отключение Cloudflare после серии застоев.
+         *
+         * Раньше cfOverride выключал CF до конца жизни службы, и прокси
+         * навсегда оставался в режиме «напрямую» — а он на мобильных сетях
+         * обречён, потому что TCP к дата-центрам Telegram тоже заблокирован.
+         * Теперь direct — только временная попытка.
+         */
+        private const val CF_OVERRIDE_MS = 5 * 60_000L
 
         /**
          * Пропуск между опросами статистики больше этого означает, что систему
@@ -119,6 +137,18 @@ class TelegramProxyService : Service() {
             }
         }
 
+        /** Просит работающий прокси переподключиться (например, после старта VPN). */
+        fun reload(context: Context) {
+            if (TelegramRuntime.state.value.phase != TelegramPhase.RUNNING) return
+            val intent = Intent(context, TelegramProxyService::class.java)
+                .setAction(ACTION_RELOAD)
+            try {
+                context.startService(intent)
+            } catch (t: Throwable) {
+                AppLog.w(TAG, "Перезапуск прокси после VPN: ${t.message}")
+            }
+        }
+
         /**
          * Ручной выбор канала (TLS 443 / HTTP 80).
          *
@@ -159,6 +189,10 @@ class TelegramProxyService : Service() {
     /** Переопределение Cloudflare только на текущий запуск службы. */
     @Volatile
     private var cfOverride: Boolean? = null
+
+    /** Когда временное переопределение CF истекает (0 — не задано). */
+    @Volatile
+    private var cfOverrideUntil = 0L
 
     /** Ручной/подобранный транспорт только на текущий запуск службы. */
     @Volatile
@@ -237,6 +271,21 @@ class TelegramProxyService : Service() {
         when (intent?.action) {
             ACTION_START -> startProxy()
             ACTION_STOP -> stopProxy()
+            ACTION_RELOAD -> {
+                if (TelegramRuntime.state.value.phase == TelegramPhase.RUNNING && !working) {
+                    thread(name = "tgws-reload", isDaemon = true) {
+                        AppLog.i(
+                            TAG,
+                            "Обход DPI запущен: перезапускаю прокси, чтобы " +
+                                "соединения пошли через туннель"
+                        )
+                        statsRunning = false
+                        restartProxy("обход DPI запущен", asStall = false)
+                    }
+                } else {
+                    stopSelfResult(startId)
+                }
+            }
             ACTION_SET_CHANNEL -> {
                 val secure = intent.getBooleanExtra(EXTRA_SECURE, true)
                 // Переключение нативной библиотеки блокирует поток на секунды,
@@ -421,6 +470,7 @@ class TelegramProxyService : Service() {
             // а не «залипшие» переопределения прошлого запуска.
             secureOverride = null
             cfOverride = null
+            cfOverrideUntil = 0L
             stallCount = 0
             probeSwitches = 0
             probeTried.clear()
@@ -435,6 +485,17 @@ class TelegramProxyService : Service() {
         val port = TelegramPrefs.port()
         val saved = TelegramPrefs.secureFor(networkKind)
         val secure = secureOverride ?: saved ?: TelegramPrefs.secureFallback()
+        /*
+         * Временное отключение Cloudflare действует только CF_OVERRIDE_MS.
+         * Если оно истекло — снова пробуем CF: direct-режим на сетях,
+         * где заблокированы дата-центры Telegram, всё равно не работает,
+         * а CF через обход DPI (см. «прокси через обход») имеет шанс.
+         */
+        if (cfOverride != null && System.currentTimeMillis() >= cfOverrideUntil) {
+            AppLog.i(TAG, "Временное отключение Cloudflare истекло — возвращаю Cloudflare")
+            cfOverride = null
+            cfOverrideUntil = 0L
+        }
         val cf = cfOverride ?: TelegramPrefs.cfEnabled()
         effectiveSecure = secure
         effectiveCf = cf
@@ -481,6 +542,19 @@ class TelegramProxyService : Service() {
                     TAG,
                     "Запуск Telegram WS-прокси на 127.0.0.1:$port, канал: $channel" +
                         if (probeDone) "" else " (подбор канала)"
+                )
+                val vpnRunning =
+                    com.zapret.byedpi.core.VpnRuntime.state.value.phase ==
+                        com.zapret.byedpi.core.VpnPhase.RUNNING
+                AppLog.i(
+                    TAG,
+                    "Маршрут прокси: " +
+                        if (vpnRunning && TelegramPrefs.viaBypass()) {
+                            "через обход DPI (приложение в VPN)"
+                        } else {
+                            "напрямую" +
+                                if (TelegramPrefs.viaBypass()) " (обход DPI не запущен)" else " (настройка выключена)"
+                        }
                 )
                 // ВАЖНО: сначала транспорт, потом старт — библиотека читает
                 // DISABLE_SECURE при каждом соединении, но порядок так надёжнее
@@ -554,6 +628,19 @@ class TelegramProxyService : Service() {
                 proxyStartedAt = System.currentTimeMillis()
                 noClientsNotified = false
                 AppLog.i(TAG, "Telegram WS-прокси работает: 127.0.0.1:$port, канал: $channel")
+                /*
+                 * Без обхода DPI прокси ходит к Cloudflare напрямую. На
+                 * сетях, где фронты заблокированы, это заведомо мёртвый
+                 * режим — предупреждаем сразу, а не через 8 минут молчания.
+                 */
+                if (TelegramPrefs.viaBypass() &&
+                    com.zapret.byedpi.core.VpnRuntime.state.value.phase !=
+                    com.zapret.byedpi.core.VpnPhase.RUNNING
+                ) {
+                    val hint = getString(R.string.telegram_needs_vpn)
+                    AppLog.w(TAG, hint)
+                    TelegramRuntime.update { it.copy(lastEvent = hint) }
+                }
                 TelegramNative.stats()?.let { AppLog.i(TAG, "stats: $it") }
                 // Чужой VPN — частая причина «прокси поднялся, но данных нет».
                 // Пока просто фиксируем в журнале, ругаться будем по факту
@@ -585,6 +672,7 @@ class TelegramProxyService : Service() {
         statsRunning = false
         secureOverride = null
         cfOverride = null
+        cfOverrideUntil = 0L
         stallCount = 0
         probeSwitches = 0
         probeTried.clear()
@@ -1011,9 +1099,20 @@ class TelegramProxyService : Service() {
                 }
                 updateNotification()
             } else if (stallCount >= 4 && cfOverride == null) {
-                val next = !effectiveCf
-                cfOverride = next
-                AppLog.w(TAG, "watchdog: $reason — Cloudflare $effectiveCf -> $next")
+                /*
+                 * Оба транспорта не отдают данные. Пробуем direct, но
+                 * ВРЕМЕННО: через 5 минут снова вернёмся на Cloudflare.
+                 * Прежняя версия выключала CF до перезапуска службы, и
+                 * прокси навсегда оставался в заведомо мёртвом режиме —
+                 * именно это и произошло в логе 0.7.2.1.
+                 */
+                cfOverride = false
+                cfOverrideUntil = now + CF_OVERRIDE_MS
+                AppLog.w(
+                    TAG,
+                    "watchdog: $reason — Cloudflare временно выключаю " +
+                        "на ${CF_OVERRIDE_MS / 60_000} мин, потом верну"
+                )
                 TelegramRuntime.update {
                     it.copy(lastEvent = getString(R.string.telegram_cf_switched))
                 }

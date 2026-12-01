@@ -222,6 +222,7 @@
     <string name="battery_title">后台运行</string>
     <string name="battery_hint">系统限制了后台运行：绕过可能会自行关闭。请允许应用忽略电池优化。</string>
     <string name="battery_button">允许后台运行</string>
+    <string name="battery_dismiss">隐藏</string>
 
     <!-- 第三方 VPN（广告拦截器等） -->
     <string name="vpn_conflict_title">第三方 VPN</string>
@@ -244,4 +245,19 @@
     <string name="notification_action_channel">切换通道</string>
     <string name="language_save">保存语言</string>
     <string name="language_saved">语言已保存</string>
+
+    <!-- 主界面 FAQ -->
+    <string name="faq_button">FAQ</string>
+    <string name="faq_title">这个应用是什么</string>
+    <string name="faq_text">这不是匿名工具，也不是 VPN 服务。\n\n• IP 地址不会改变：网站、银行和服务看到的是你的真实地址和国家。\n• 流量不经过第三方服务器：绕过直接在你的手机上运行。\n• 绕过运营商层面的 DPI 封锁（YouTube、Discord、Telegram 等），但不绕过基于 IP 或地理位置的限制。\n• Telegram 代理也是本地的：它只把流量封装进 WebSocket，不会隐藏你的 IP。\n\nSupercell 游戏（部落冲突、皇室战争、荒野乱斗）\n为它们启用单独的 DNS dns.nullsproxy.com：它会把游戏服务器地址替换为 Null\'s Proxy 中转。这是唯一的例外：游戏流量会经过 Null\'s Team 的代理（瑞士/荷兰），因此对战中延迟可能更高。游戏必须保持在 VPN 内，否则 DNS 不会生效。\n\n它做不到：更换国家或 IP、绕过基于 IP 的封锁、防止网站追踪，也不能替代完整的 VPN。</string>
+
+    <!-- 网络与 DNS -->
+    <string name="network_title">网络与 DNS</string>
+    <string name="supercell_dns_title">Supercell 游戏 DNS</string>
+    <string name="supercell_dns_hint">部落冲突、皇室战争和荒野乱斗通过 dns.nullsproxy.com 连接，无需在手机中设置私人 DNS。如果已启用其他私人 DNS，请将其关闭，否则系统会绕过映射。游戏必须保持在 VPN 内。</string>
+    <string name="supercell_dns_saved">Supercell DNS 已更新，请重启绕过以生效。</string>
+    <string name="proxy_bypass_title">Telegram 代理走 DPI 绕过</string>
+    <string name="proxy_bypass_hint">让代理走隧道。部分网络下 Cloudflare 经绕过无法连接——若开启 VPN 后代理失效，请关闭此设置。</string>
+    <string name="proxy_bypass_saved">代理模式已保存，请重启绕过和代理。</string>
+    <string name="telegram_needs_vpn">代理正在没有 DPI 绕过的情况下运行。在被封锁的网络上请开启绕过：代理会通过隧道连接 Cloudflare。</string>
 </resources>

@@ -13,8 +13,12 @@ import com.zapret.byedpi.core.AppLog
 import com.zapret.byedpi.core.Autostart
 import com.zapret.byedpi.core.LocaleManager
 import com.zapret.byedpi.core.SettingsBackup
+import com.zapret.byedpi.core.SupercellDns
+import com.zapret.byedpi.core.VpnPhase
+import com.zapret.byedpi.core.VpnRuntime
 import com.zapret.byedpi.databinding.ActivitySettingsBinding
 import com.zapret.byedpi.service.VpnController
+import com.zapret.byedpi.telegram.TelegramPrefs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -86,6 +90,8 @@ class SettingsActivity : AppCompatActivity() {
             importLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
         }
 
+        setupNetworkSection()
+
         binding.bottomNav.setOnItemSelectedListener { item ->
             BottomNavNavigator.navigate(this, R.id.nav_settings, item.itemId)
             true
@@ -98,6 +104,8 @@ class SettingsActivity : AppCompatActivity() {
         binding.bottomNav.selectedItemId = R.id.nav_settings
         binding.swAutostartVpn.isChecked = Autostart.vpnEnabled()
         binding.swAutostartProxy.isChecked = Autostart.proxyEnabled()
+        binding.swSupercellDns.isChecked = SupercellDns.enabled()
+        binding.swProxyBypass.isChecked = TelegramPrefs.viaBypass()
     }
 
     private fun confirmImport(uri: Uri) {
@@ -133,6 +141,39 @@ class SettingsActivity : AppCompatActivity() {
 
     companion object {
         private const val TAG = "Settings"
+    }
+
+    /**
+     * Сеть и DNS: DNS для игр Supercell и маршрут Telegram-прокси.
+     *
+     * Обе настройки применяются только после перезапуска туннеля, поэтому
+     * если обход уже работает — сразу перезапускаем его.
+     */
+    private fun setupNetworkSection() {
+        binding.swSupercellDns.isChecked = SupercellDns.enabled()
+        binding.swSupercellDns.setOnCheckedChangeListener { _, checked ->
+            if (checked == SupercellDns.enabled()) return@setOnCheckedChangeListener
+            SupercellDns.setEnabled(checked)
+            AppLog.i(TAG, "DNS для игр Supercell: ${if (checked) "включён" else "выключен"}")
+            Toast.makeText(this, R.string.supercell_dns_saved, Toast.LENGTH_LONG).show()
+            restartVpnIfRunning()
+        }
+
+        binding.swProxyBypass.isChecked = TelegramPrefs.viaBypass()
+        binding.swProxyBypass.setOnCheckedChangeListener { _, checked ->
+            if (checked == TelegramPrefs.viaBypass()) return@setOnCheckedChangeListener
+            TelegramPrefs.setViaBypass(checked)
+            AppLog.i(TAG, "Прокси через обход: ${if (checked) "включён" else "выключен"}")
+            Toast.makeText(this, R.string.proxy_bypass_saved, Toast.LENGTH_LONG).show()
+            restartVpnIfRunning()
+        }
+    }
+
+    /** Перезапускает обход, если он запущен: новые настройки читаются при старте. */
+    private fun restartVpnIfRunning() {
+        if (VpnRuntime.state.value.phase == VpnPhase.RUNNING) {
+            VpnController.restartAsync(this)
+        }
     }
     /** Язык интерфейса: «как в системе», русский, английский, китайский. */
     private fun setupLanguageSection() {

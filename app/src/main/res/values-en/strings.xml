@@ -213,6 +213,7 @@
     <string name="battery_title">BACKGROUND WORK</string>
     <string name="battery_hint">The system limits background work: the bypass may turn off by itself. Allow the app to run without battery optimization.</string>
     <string name="battery_button">Allow background work</string>
+    <string name="battery_dismiss">Hide</string>
 
     <!-- Third-party VPN (ad blocker and similar) -->
     <string name="vpn_conflict_title">THIRD-PARTY VPN</string>
@@ -243,4 +244,19 @@
     <string name="notification_action_channel">Switch channel</string>
     <string name="language_save">Save language</string>
     <string name="language_saved">Language saved</string>
+
+    <!-- FAQ on the main screen -->
+    <string name="faq_button">FAQ</string>
+    <string name="faq_title">What this app is</string>
+    <string name="faq_text">This is not an anonymizer and not a VPN service.\n\n• Your IP address does not change: websites, banks and services see your real address and country.\n• Traffic does not go through third-party servers: the bypass runs on your phone.\n• It bypasses ISP-level DPI blocking (YouTube, Discord, Telegram, etc.), but not IP-based or geo restrictions.\n• The Telegram proxy is local too: it repackages traffic into WebSocket and does not hide your IP.\n\nSupercell games (Clash of Clans, Clash Royale, Brawl Stars)\nA separate DNS, dns.nullsproxy.com, is used for them: it replaces the game server address with a Null\'s Proxy relay. This is the only exception: game traffic goes through the Null\'s Team proxy (Switzerland/Netherlands), so in-battle ping may be higher. Keep the games inside the VPN, otherwise the DNS will not apply.\n\nWhat it does not do: change your country or IP, bypass IP-based blocks, protect you from website tracking, or replace a full VPN.</string>
+
+    <!-- Network and DNS -->
+    <string name="network_title">NETWORK AND DNS</string>
+    <string name="supercell_dns_title">DNS for Supercell games</string>
+    <string name="supercell_dns_hint">Clash of Clans, Clash Royale and Brawl Stars connect through dns.nullsproxy.com — no Private DNS setting on the phone is needed. If Private DNS is already enabled with another server, turn it off, otherwise the system will bypass the mapping. Keep the games inside the VPN.</string>
+    <string name="supercell_dns_saved">Supercell DNS updated. Restart the bypass to apply.</string>
+    <string name="proxy_bypass_title">Telegram proxy through DPI bypass</string>
+    <string name="proxy_bypass_hint">Routes the proxy through the tunnel. On some networks Cloudflare does not work through the bypass — if the proxy stops working while the VPN is on, turn this off.</string>
+    <string name="proxy_bypass_saved">Proxy mode saved. Restart the bypass and the proxy.</string>
+    <string name="telegram_needs_vpn">The proxy is running without the DPI bypass. On blocked networks enable the bypass: the proxy reaches Cloudflare through the tunnel.</string>
 </resources>
