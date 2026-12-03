@@ -260,4 +260,5 @@
     <string name="proxy_bypass_hint">让代理走隧道。部分网络下 Cloudflare 经绕过无法连接——若开启 VPN 后代理失效，请关闭此设置。</string>
     <string name="proxy_bypass_saved">代理模式已保存，请重启绕过和代理。</string>
     <string name="telegram_needs_vpn">代理正在没有 DPI 绕过的情况下运行。在被封锁的网络上请开启绕过：代理会通过隧道连接 Cloudflare。</string>
+
 </resources>

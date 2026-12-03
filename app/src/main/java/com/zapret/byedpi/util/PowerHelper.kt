@@ -6,6 +6,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.PowerManager
 import com.zapret.byedpi.core.AppLog
+import com.zapret.byedpi.core.Prefs
 
 /**
  * Оптимизация батареи.
@@ -18,11 +19,25 @@ import com.zapret.byedpi.core.AppLog
 object PowerHelper {
     private const val TAG = "PowerHelper"
 
+    /** Пользователь уже отправлял запрос на работу в фоне. */
+    const val KEY_REQUESTED = "battery_banner_requested"
+
+    /** Плашку про фон скрыли вручную или после запроса. */
+    const val KEY_DISMISSED = "battery_banner_dismissed"
+
     fun isIgnoringBatteryOptimizations(context: Context): Boolean {
         val manager = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
             ?: return true
         return manager.isIgnoringBatteryOptimizations(context.packageName)
     }
+
+    /**
+     * Пользователь уже просил исключение из оптимизации. На MIUI системный
+     * флаг часто не обновляется, поэтому одного запроса достаточно, чтобы
+     * не показывать плашку и не считать это ошибкой в проверке обхода.
+     */
+    fun batteryRequestAccepted(): Boolean =
+        Prefs.getBool(KEY_REQUESTED, false) || Prefs.getBool(KEY_DISMISSED, false)
 
     /** Открывает системный диалог «не оптимизировать». */
     fun requestIgnore(context: Context) {

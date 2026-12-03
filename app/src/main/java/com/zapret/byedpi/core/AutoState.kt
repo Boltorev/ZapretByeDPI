@@ -41,4 +41,17 @@ object AutoStateStore {
             save(key, state.copy(fails = 0, lastFailAt = 0L))
         }
     }
+
+    /**
+     * Сбрасывает индексы при смене порядка вариантов. Иначе сохранённый
+     * индекс указывает на другой вариант и ротатор стартует не с того.
+     */
+    fun migrateLayout(version: String, keys: List<String>) {
+        val layoutKey = PREFIX + "layout"
+        if (Prefs.getString(layoutKey, "") == version) return
+        for (key in keys) {
+            save(key, AutoState())
+        }
+        Prefs.putString(layoutKey, version)
+    }
 }

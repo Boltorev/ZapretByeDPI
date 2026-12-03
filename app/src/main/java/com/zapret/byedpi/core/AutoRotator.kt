@@ -19,6 +19,14 @@ import kotlin.concurrent.thread
  *
  * Порог: X перебирается быстрее (2), остальные — 4 отказа в окне 60 с.
  */
+/**
+ * Одна проверка канарейки: ключ состояния, хост и порог отказов.
+ */
+/**
+ * Одна проверка канарейки: ключ состояния, хост и порог отказов.
+ */
+private data class AutoRotatorCheck(val key: String, val host: String, val threshold: Int)
+
 class AutoRotator(
     private val check: (String) -> ProbeResult,
     private val onRotate: (String) -> Unit
@@ -30,15 +38,17 @@ class AutoRotator(
         // 10 секунд, чтобы несколько отказов реально укладывались в окно.
         const val INTERVAL_MS = 10_000L
 
-        private data class Check(val key: String, val host: String, val threshold: Int)
-
-        private val checks = listOf(
+        private val baseChecks = listOf(
             // X перебираем быстрее: там 6 вариантов, и пользователь ждёт.
-            Check("x", "api.x.com", 2),
+            AutoRotatorCheck("x", "api.x.com", 2),
             // Медиа X проверяем отдельно: именно оно ломается чаще всего.
-            Check("xm", "pbs.twimg.com", 2),
-            Check("yt", "youtubei.googleapis.com", FAILS_THRESHOLD),
-            Check("dc", "discord.com", FAILS_THRESHOLD)
+            AutoRotatorCheck("xm", "pbs.twimg.com", 2),
+            AutoRotatorCheck("yt", "youtubei.googleapis.com", FAILS_THRESHOLD),
+            // Медиа YouTube: API может работать, а redirector/googlevideo —
+            // нет. Проверяем отдельно и ротируем media-вариант.
+            AutoRotatorCheck("ym", "redirector.googlevideo.com", 2),
+            // Discord блокируется жёстко: перебираем быстрее (2 отказа).
+            AutoRotatorCheck("dc", "discord.com", 2)
         )
 
         /**
@@ -66,6 +76,9 @@ class AutoRotator(
             }
         }
     }
+
+    /** Базовые проверки: YouTube, Discord, X и медиа X. */
+    private val checks = baseChecks
 
     @Volatile
     private var running = false

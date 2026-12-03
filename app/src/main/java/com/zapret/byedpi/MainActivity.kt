@@ -21,7 +21,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.zapret.byedpi.core.AppLog
-import com.zapret.byedpi.core.CheckupRunner
 import com.zapret.byedpi.util.PowerHelper
 import androidx.appcompat.app.AlertDialog
 import android.content.ClipData
@@ -67,12 +66,6 @@ class MainActivity : AppCompatActivity() {
     companion object {
         private const val TAG = "MainActivity"
         private const val LOG_PREVIEW_LINES = 6
-
-        /** Пользователь уже отправлял запрос на работу в фоне. */
-        private const val KEY_BATTERY_REQUESTED = "battery_banner_requested"
-
-        /** Плашку про фон скрыли вручную или после запроса. */
-        private const val KEY_BATTERY_DISMISSED = "battery_banner_dismissed"
     }
 
     private lateinit var binding: ActivityMainBinding
@@ -160,7 +153,7 @@ class MainActivity : AppCompatActivity() {
             AppLog.i(TAG, "Журнал очищен")
         }
         binding.btnBatteryFix.setOnClickListener {
-            com.zapret.byedpi.core.Prefs.putBool(KEY_BATTERY_REQUESTED, true)
+            com.zapret.byedpi.core.Prefs.putBool(PowerHelper.KEY_REQUESTED, true)
             PowerHelper.requestIgnore(this)
             /*
              * На Xiaomi/Huawei системная проверка «не оптимизировать» иногда
@@ -172,13 +165,11 @@ class MainActivity : AppCompatActivity() {
             binding.cardBattery.postDelayed({ refreshBatteryBanner() }, 1_800L)
         }
         binding.btnBatteryDismiss.setOnClickListener {
-            com.zapret.byedpi.core.Prefs.putBool(KEY_BATTERY_DISMISSED, true)
+            com.zapret.byedpi.core.Prefs.putBool(PowerHelper.KEY_DISMISSED, true)
             refreshBatteryBanner()
         }
 
         binding.btnVpnConflictFix.setOnClickListener { openVpnSettings() }
-
-        binding.btnCheckup.setOnClickListener { runCheckup() }
 
         binding.btnFaq.setOnClickListener { showFaq() }
 
@@ -193,7 +184,11 @@ class MainActivity : AppCompatActivity() {
         }
         observeRuntime()
         observeUpdateChecker()
-        UpdateChecker.refresh(this)
+        // Проверяем обновления при каждом запуске приложения, а не раз в 12 часов.
+        // При повороте экрана (savedInstanceState != null) не дёргаем GitHub лишний раз.
+        if (savedInstanceState == null) {
+            UpdateChecker.refresh(this, force = true)
+        }
     }
 
     /**
@@ -489,16 +484,16 @@ class MainActivity : AppCompatActivity() {
     /** Баннер «система душит фон» показываем только когда это действительно так. */
     private fun refreshBatteryBanner() {
         val ok = PowerHelper.isIgnoringBatteryOptimizations(this)
-        val requested = com.zapret.byedpi.core.Prefs.getBool(KEY_BATTERY_REQUESTED, false)
-        val dismissed = com.zapret.byedpi.core.Prefs.getBool(KEY_BATTERY_DISMISSED, false)
+        val requested = com.zapret.byedpi.core.Prefs.getBool(PowerHelper.KEY_REQUESTED, false)
+        val dismissed = com.zapret.byedpi.core.Prefs.getBool(PowerHelper.KEY_DISMISSED, false)
         if (!ok && requested && !dismissed) {
             // Пользователь уже отправлял запрос: на части прошивок системная
             // проверка не обновляется. Не висим с плашкой — фиксируем как
             // «запрошено» и больше не показываем.
             AppLog.i(TAG, "Плашка батареи: запрос уже отправлялся, скрываю")
-            com.zapret.byedpi.core.Prefs.putBool(KEY_BATTERY_DISMISSED, true)
+            com.zapret.byedpi.core.Prefs.putBool(PowerHelper.KEY_DISMISSED, true)
         }
-        val hide = ok || com.zapret.byedpi.core.Prefs.getBool(KEY_BATTERY_DISMISSED, false)
+        val hide = ok || com.zapret.byedpi.core.Prefs.getBool(PowerHelper.KEY_DISMISSED, false)
         binding.cardBattery.visibility = if (hide) View.GONE else View.VISIBLE
     }
 
@@ -563,82 +558,4 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
-    /**
-     * «Проверить обход»: сеть, VPN, прокси, реальные запросы и фон.
-     * Результат показываем диалогом, оттуда можно скопировать.
-     */
-    /** Текущая проверка обхода: диалог и Job — чтобы её можно было отменить. */
-    private var checkupJob: Job? = null
-    private var checkupDialog: AlertDialog? = null
-
-    /**
-     * «Проверить обход»: сеть, VPN, прокси, реальные запросы и фон.
-     * Диалог с прогрессом можно закрыть или отменить — проверка прервётся.
-     */
-    private fun runCheckup() {
-        if (checkupJob?.isActive == true) return
-
-        val content = android.widget.LinearLayout(this).apply {
-            orientation = android.widget.LinearLayout.VERTICAL
-            val pad = (20 * resources.displayMetrics.density).toInt()
-            setPadding(pad, pad, pad, pad)
-        }
-        content.addView(android.widget.ProgressBar(this).apply { isIndeterminate = true })
-        content.addView(android.widget.TextView(this).apply {
-            text = getString(R.string.checkup_running)
-            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_secondary))
-            val pad = (8 * resources.displayMetrics.density).toInt()
-            setPadding(0, pad, 0, 0)
-        })
-
-        checkupDialog = AlertDialog.Builder(this)
-            .setTitle(R.string.checkup_title)
-            .setView(content)
-            .setNegativeButton(R.string.checkup_cancel) { _, _ ->
-                checkupJob?.cancel()
-                AppLog.i(TAG, "Проверка обхода отменена пользователем")
-            }
-            .setOnCancelListener {
-                checkupJob?.cancel()
-                AppLog.i(TAG, "Проверка обхода отменена пользователем")
-            }
-            .show()
-
-        checkupJob = lifecycleScope.launch {
-            val result = try {
-                CheckupRunner.run(this@MainActivity)
-            } catch (c: kotlinx.coroutines.CancellationException) {
-                AppLog.i(TAG, "Проверка обхода прервана")
-                null
-            } catch (t: Throwable) {
-                AppLog.e(TAG, "Проверка обхода упала: ${t.message}", t)
-                null
-            } finally {
-                checkupDialog?.dismiss()
-                checkupDialog = null
-                checkupJob = null
-            }
-            if (result == null) return@launch
-
-            val text = buildString {
-                appendLine(result.verdict)
-                appendLine()
-                for (line in result.lines) {
-                    append(if (line.ok) "✓ " else "✗ ")
-                    appendLine(line.text)
-                }
-            }
-            AlertDialog.Builder(this@MainActivity)
-                .setTitle(if (result.healthy) R.string.checkup_ok else R.string.checkup_title)
-                .setMessage(text.trim())
-                .setPositiveButton(android.R.string.ok, null)
-                .setNeutralButton(R.string.checkup_copy) { _, _ ->
-                    val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                    clipboard.setPrimaryClip(ClipData.newPlainText("ZapretByeDPI checkup", text))
-                    Toast.makeText(this@MainActivity, R.string.checkup_copied, Toast.LENGTH_SHORT).show()
-                }
-                .show()
-            AppLog.i(TAG, "Проверка обхода: ${result.verdict}")
-        }
-    }
 }

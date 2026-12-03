@@ -37,6 +37,9 @@ class AppListActivity : AppCompatActivity() {
         adapter = AppListAdapter { packageName, checked ->
             if (checked) selected += packageName else selected -= packageName
             updateCount()
+            // Пересобираем список, чтобы только что выбранное приложение
+            // сразу поднялось наверх (в режимах ONLY/EXCEPT).
+            if (mode != AppMode.ALL) render()
         }
         binding.rvApps.layoutManager = LinearLayoutManager(this)
         binding.rvApps.adapter = adapter
@@ -103,7 +106,20 @@ class AppListActivity : AppCompatActivity() {
                     it.packageName.lowercase().contains(query)
             }
         }
-        adapter.submit(filtered, selected, mode != AppMode.ALL)
+        /*
+         * В режимах ONLY/EXCEPT выбранные приложения поднимаем наверх:
+         * иначе в длинном списке не видно, что уже отмечено. В режиме ALL
+         * выбор ни на что не влияет, поэтому оставляем алфавитный порядок.
+         */
+        val ordered = if (mode == AppMode.ALL) {
+            filtered
+        } else {
+            filtered.sortedWith(
+                compareByDescending<AppEntry> { it.packageName in selected }
+                    .thenBy { it.label.lowercase() }
+            )
+        }
+        adapter.submit(ordered, selected, mode != AppMode.ALL)
         updateCount()
     }
 

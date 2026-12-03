@@ -326,7 +326,10 @@ object EngineConfig {
         listOf("-r", "3+s"),
         listOf("-d", "1"),
         listOf("-f", "-1:11", "-t", "8", "-Q", "rand",
-            "-n", "www.google.com", "-n", "www.microsoft.com")
+            "-n", "www.google.com", "-n", "www.microsoft.com"),
+        // Из ByeByeDPI: disoob и комбинация split+disorder+fake с MD5.
+        listOf("-q", "1"),
+        listOf("-d", "1", "-s", "1+s", "-r", "1+s", "-f", "-1", "-t", "8", "-S")
     )
 
     private val apiVariants = listOf(
@@ -337,8 +340,13 @@ object EngineConfig {
     )
 
     private val discordVariants = listOf(
-        listOf("-s", "1"),
+        // Сначала новые методы из ByeByeDPI: disoob и комбинация
+        // split+disorder+fake с MD5. Старые split/OOB на этом операторе
+        // Discord уже не пробивали.
+        listOf("-q", "1"),
+        listOf("-d", "1", "-s", "1+s", "-r", "1+s", "-f", "-1", "-t", "8", "-S"),
         listOf("-o", "3+s"),
+        listOf("-s", "1"),
         listOf("-r", "3+s"),
         listOf("-d", "1")
     )
@@ -368,12 +376,15 @@ object EngineConfig {
      * хотя API при этом «работал». Ротируются независимо от API X.
      */
     private val xMediaVariants = listOf(
+        // 0.7.3.5 на этом устройстве работал с xm=4 (fake), поэтому он первым.
+        listOf("-f", "-1:11", "-t", "8", "-Q", "rand",
+            "-n", "www.google.com", "-n", "www.microsoft.com"),
+        listOf("-q", "1"),
+        listOf("-d", "1", "-s", "1+s", "-r", "1+s", "-f", "-1", "-t", "8", "-S"),
         listOf("-o", "3+s"),
         listOf("-s", "1"),
         listOf("-r", "3+s"),
-        listOf("-d", "1"),
-        listOf("-f", "-1:11", "-t", "8", "-Q", "rand",
-            "-n", "www.google.com", "-n", "www.microsoft.com")
+        listOf("-d", "1")
     )
 
     /** API и веб X/Twitter. */
@@ -435,6 +446,7 @@ object EngineConfig {
         host("gstatic.com", api)
         host("discord.com", discord)
         host("discordapp.com", discord)
+        host("discordapp.net", discord)
         host("discord.gg", discord)
         host("discord.media", discord)
 
@@ -460,19 +472,18 @@ object EngineConfig {
 
     /**
      * Запасная стратегия, если ни один кандидат не прошёл HTTPS-пробу.
-     * Она уже проверена на устройстве: часть Google-сервисов через неё
-     * работает, хоть YouTube и блокируется.
+     *
+     * Раньше здесь был SIMPLE без per-host групп. Из-за этого при
+     * нестабильной сети на старте приложение оставалось на SIMPLE, и
+     * медиа X/Discord не получали своих групп (они шли через общий
+     * fallback и не открывались). Теперь запасная — та же PER_HOST_YT:
+     * у неё есть и per-host правила, и общий fallback в конце.
      */
-    fun fallbackStrategy(): Strategy = Strategy(
-        name = "SIMPLE",
-        options = listOf(
-            "-s", "1+s",
-            "-d", "1+s",
-            "--auto=torst",
-            "-s", "1+s",
-            "-d", "1+s"
-        )
-    )
+    fun fallbackStrategy(
+        userHosts: List<String> = emptyList(),
+        mediaIndex: Int = 0
+    ): Strategy =
+        hostRoutedStrategy(mediaIndex = mediaIndex, userHosts = userHosts)
 
     /**
      * Полная командная строка ciadpi.

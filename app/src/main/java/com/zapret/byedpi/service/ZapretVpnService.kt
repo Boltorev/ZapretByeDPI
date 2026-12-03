@@ -408,8 +408,26 @@ class ZapretVpnService : VpnService() {
             // 2. Подбираем стратегию по реальному TLS через SOCKS.
             //    Пока VPN не поднят, проба идёт напрямую и не зависит от TUN.
             val protectArg = if (protectReady) protectPath else null
-            val quicFakePath = prepareQuicFakeAsset()
+            /*
+             * QUIC fake с -a 11 помогает на Wi-Fi, но на сотовых сетях
+             * YouTube/QUIC часто и так работает, а 11 поддельных Initial
+             * перед настоящим ломают видео. Поэтому на cellular выключаем.
+             */
+            val cellular = isCellularNetwork()
+            val quicFakePath = if (cellular) null else prepareQuicFakeAsset()
+            AppLog.i(
+                TAG,
+                if (quicFakePath == null) {
+                    "QUIC fake: выключен для сотовой сети"
+                } else {
+                    "QUIC fake: включён"
+                }
+            )
+            // Порядок вариантов dc/xm изменился (0.7.4.4): старые индексы
+            // указывали бы на другие варианты, поэтому сбрасываем их один раз.
+            AutoStateStore.migrateLayout("4", listOf("dc", "xm"))
             ytApiIndex = AutoStateStore.load("yt").index
+            ytMediaIndex = AutoStateStore.load("ym").index
             discordIndex = AutoStateStore.load("dc").index
             xIndex = AutoStateStore.load("x").index
             xMediaIndex = AutoStateStore.load("xm").index
@@ -418,7 +436,7 @@ class ZapretVpnService : VpnService() {
             val candidates = EngineConfig.strategies().map { strategy ->
                 when (strategy.name) {
                     "PER_HOST_YT" -> EngineConfig.hostRoutedStrategy(
-                        mediaIndex = 0,
+                        mediaIndex = ytMediaIndex,
                         apiIndex = 0,
                         discordIndex = 0,
                         xIndex = xIndex,
@@ -526,12 +544,12 @@ class ZapretVpnService : VpnService() {
                      * PER_HOST_YT выбирается по API: для медиа у него
                      * отдельная группа SPLIT1 + QUIC fake.
                      */
-                    val mediaResult = proxy.probeTlsResult(
+                    val mediaResult = proxy.probeTlsHostname(
                         "redirector.googlevideo.com", 443, SELECT_PROBE_TIMEOUT_MS
                     )
                     val perHost = strategy.name.startsWith("PER_HOST_YT")
                     val apiResult = if (perHost || mediaResult.ok) {
-                        proxy.probeTlsResult(
+                        proxy.probeTlsHostname(
                             "youtubei.googleapis.com", 443, SELECT_PROBE_TIMEOUT_MS
                         )
                     } else {
@@ -553,7 +571,15 @@ class ZapretVpnService : VpnService() {
 
                     val mediaOk = mediaResult.ok
                     val apiOk = apiResult.ok
-                    val youtubeOk = if (perHost) apiOk else (mediaOk && apiOk)
+                    /*
+                     * Раньше для PER_HOST_YT хватало API: медиа-группа
+                     * считалась отдельной и её падение игнорировалось. В итоге
+                     * на сотовой сети выбиралась стратегия, где redirector
+                     * googlevideo не открывался, и видео не грузилось.
+                     * Теперь требуем и медиа, и API — иначе пробуем следующий
+                     * кандидат (PER_HOST_YT_TLSREC и т.д.).
+                     */
+                    val youtubeOk = mediaOk && apiOk
                     AppLog.i(
                         TAG,
                         "${strategy.name}: TLS media=$mediaOk api=$apiOk " +
@@ -578,6 +604,12 @@ class ZapretVpnService : VpnService() {
                 }
             }
 
+            if (chosen?.name == "PER_HOST_YT_TLSREC") {
+                // У этого кандидата media-группа — TLS-record (индекс 1).
+                // Запоминаем, чтобы последующие ротации не вернули split.
+                ytMediaIndex = 1
+            }
+
             if (chosen == null && networkFailure != null) {
                 throw EngineException(
                     "Нет DNS/маршрута (${networkFailure.failure}): " +
@@ -590,7 +622,7 @@ class ZapretVpnService : VpnService() {
                 // Ни одна новая стратегия не прошла YouTube. Запускаем
                 // проверенный fallback, чтобы не оставить пользователя
                 // вообще без туннеля.
-                val fallback = EngineConfig.fallbackStrategy()
+                val fallback = EngineConfig.fallbackStrategy(userHosts, ytMediaIndex)
                 AppLog.w(
                     TAG,
                     "Ни одна стратегия не прошла TLS-пробу YouTube" +
@@ -782,6 +814,16 @@ class ZapretVpnService : VpnService() {
         AppLog.i(TAG, "SOCKS5: ${EngineConfig.SOCKS_HOST}:${EngineConfig.SOCKS_PORT}")
     }
 
+    private fun isCellularNetwork(): Boolean {
+        val manager = getSystemService(ConnectivityManager::class.java) ?: return false
+        // Если VPN уже поднят, activeNetwork — это наш TUN с TRANSPORT_VPN.
+        // Поэтому сначала смотрим underlyingNetworks.
+        // Вызывается до establish(), когда activeNetwork — ещё сотовая сеть.
+        val network = manager.activeNetwork ?: return false
+        val capabilities = manager.getNetworkCapabilities(network) ?: return false
+        return capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)
+    }
+
     private fun startAutoRotator() {
         autoRotator?.stop()
         autoRotator = AutoRotator(
@@ -789,6 +831,20 @@ class ZapretVpnService : VpnService() {
                 val proxy = byeDpi
                 if (proxy == null) {
                     ProbeResult.fail(ProbeFailure.IO, "ciadpi не запущен")
+                } else if (host == "pbs.twimg.com") {
+                    // Медиа X: качаем реальную статику abs.twimg.com, а не
+                    // корень pbs.twimg.com (тот отдаёт HTTP 400 и «OK» даже
+                    // когда картинки не грузятся). Домен передаём в SOCKS,
+                    // чтобы проверить именно per-host группу xm.
+                    proxy.probeHttpsHostname(
+                        "abs.twimg.com", 443, 6_000, "/favicons/twitter.ico"
+                    )
+                } else if (host == "discord.com") {
+                    // Discord: нужен ответ API, а не только TLS-рукопожатие,
+                    // и проверка через домен, как в реальном трафике.
+                    proxy.probeHttpsHostname(
+                        host, 443, 6_000, "/api/v9/gateway"
+                    )
                 } else if (isXHost(host)) {
                     /*
                      * X проверяем данными, а не рукопожатием: в логах 0.6.2
@@ -796,10 +852,10 @@ class ZapretVpnService : VpnService() {
                      * TLS (~340-530 байт) и закрывались, но startHandshake()
                      * при этом проходил и ротации не было.
                      */
-                    proxy.probeHttpsResult(host, 443, 6_000)
+                    proxy.probeHttpsHostname(host, 443, 6_000)
                 } else {
                     val timeout = if (host.endsWith("x.com")) 3_000 else 6_000
-                    proxy.probeTlsResult(host, 443, timeout)
+                    proxy.probeTlsHostname(host, 443, timeout)
                 }
             },
             onRotate = { key ->
@@ -906,6 +962,18 @@ class ZapretVpnService : VpnService() {
             val next: EngineConfig.Strategy
             val nextIndex: Int
             when (key) {
+                "ym" -> {
+                    ytMediaIndex = (ytMediaIndex + 1) % EngineConfig.mediaVariantCount
+                    nextIndex = ytMediaIndex
+                    next = EngineConfig.hostRoutedStrategy(
+                        mediaIndex = ytMediaIndex,
+                        apiIndex = ytApiIndex,
+                        discordIndex = discordIndex,
+                        xIndex = xIndex,
+                        xMediaIndex = xMediaIndex,
+                        userHosts = userHosts
+                    )
+                }
                 "yt" -> {
                     ytApiIndex = (ytApiIndex + 1) % EngineConfig.apiVariantCount
                     nextIndex = ytApiIndex
@@ -960,7 +1028,8 @@ class ZapretVpnService : VpnService() {
             AppLog.w(
                 TAG,
                 "AUTO $key: ${current.name} -> index=$nextIndex " +
-                    "(yt api=$ytApiIndex, dc=$discordIndex, x=$xIndex, xm=$xMediaIndex)"
+                    "(yt api=$ytApiIndex, ym=$ytMediaIndex, dc=$discordIndex, " +
+                    "x=$xIndex, xm=$xMediaIndex)"
             )
 
             if (restartByeDpi(next)) {

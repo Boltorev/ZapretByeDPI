@@ -259,4 +259,5 @@
     <string name="proxy_bypass_hint">Routes the proxy through the tunnel. On some networks Cloudflare does not work through the bypass — if the proxy stops working while the VPN is on, turn this off.</string>
     <string name="proxy_bypass_saved">Proxy mode saved. Restart the bypass and the proxy.</string>
     <string name="telegram_needs_vpn">The proxy is running without the DPI bypass. On blocked networks enable the bypass: the proxy reaches Cloudflare through the tunnel.</string>
+
 </resources>

@@ -106,6 +106,7 @@ object LogExporter {
             appendLine("startedAt: ${state.startedAt}")
             appendLine("rotations: ${state.rotationCount}")
             appendLine("autostate.yt: ${Prefs.getString("autostate.yt")}")
+            appendLine("autostate.ym: ${Prefs.getString("autostate.ym")}")
             appendLine("autostate.dc: ${Prefs.getString("autostate.dc")}")
             appendLine("autostate.x: ${Prefs.getString("autostate.x")}")
             appendLine("autostate.xm: ${Prefs.getString("autostate.xm")}")

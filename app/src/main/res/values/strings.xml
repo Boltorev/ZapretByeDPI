@@ -264,4 +264,5 @@
     <string name="proxy_bypass_hint">Маршрут прокси через туннель. На части сетей Cloudflare через обход не открывается — если при включённом VPN прокси перестал работать, выключите эту настройку.</string>
     <string name="proxy_bypass_saved">Режим прокси сохранён. Перезапустите обход и прокси.</string>
     <string name="telegram_needs_vpn">Прокси работает без обхода DPI. На заблокированных сетях включите «Обход DPI»: прокси ходит к Cloudflare через туннель.</string>
+
 </resources>

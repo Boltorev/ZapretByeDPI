@@ -364,6 +364,168 @@ class ByeDpiProcess(private val context: Context) {
     }
 
     /**
+     * Проверка через SOCKS5 **с передачей домена**, как это делает hev.
+     *
+     * В отличие от [probeTlsResult]/[probeHttpsResult], здесь приложение не
+     * резолвит хост само: ciadpi получает имя, сам выбирает IP и применяет
+     * per-host группу. Это совпадает с реальным путём трафика из VPN и не
+     * даёт ложных «Host unreachable», когда DnsResolver вернул не тот IP.
+     */
+    fun probeTlsHostname(
+        host: String,
+        port: Int = 443,
+        timeoutMs: Int = 6_000
+    ): ProbeResult = probeViaSocksHostname(host, port, timeoutMs, path = null)
+
+    fun probeHttpsHostname(
+        host: String,
+        port: Int = 443,
+        timeoutMs: Int = 6_000,
+        path: String = "/"
+    ): ProbeResult = probeViaSocksHostname(host, port, timeoutMs, path)
+
+    private fun probeViaSocksHostname(
+        host: String,
+        port: Int,
+        timeoutMs: Int,
+        path: String?
+    ): ProbeResult {
+        var raw: Socket? = null
+        var ssl: SSLSocket? = null
+        try {
+            raw = Socket()
+            raw.connect(
+                InetSocketAddress(EngineConfig.SOCKS_HOST, EngineConfig.SOCKS_PORT),
+                timeoutMs.coerceAtMost(4_000)
+            )
+            raw.soTimeout = timeoutMs
+            val out = raw.getOutputStream()
+            val input = raw.getInputStream()
+
+            out.write(byteArrayOf(0x05, 0x01, 0x00))
+            out.flush()
+            val greeting = readFully(input, 2)
+                ?: return ProbeResult.fail(ProbeFailure.IO, "SOCKS: нет приветствия")
+            if (greeting[0].toInt() != 5 || greeting[1].toInt() != 0) {
+                return ProbeResult.fail(
+                    ProbeFailure.IO,
+                    "SOCKS: выбран метод ${greeting[1].toInt() and 0xff}"
+                )
+            }
+
+            val hostBytes = host.toByteArray(Charsets.US_ASCII)
+            val request = ByteArray(4 + hostBytes.size + 3)
+            request[0] = 0x05
+            request[1] = 0x01
+            request[2] = 0x00
+            request[3] = 0x03
+            request[4] = hostBytes.size.toByte()
+            System.arraycopy(hostBytes, 0, request, 5, hostBytes.size)
+            val tail = 5 + hostBytes.size
+            request[tail] = ((port shr 8) and 0xff).toByte()
+            request[tail + 1] = (port and 0xff).toByte()
+            out.write(request)
+            out.flush()
+
+            val head = readFully(input, 4)
+                ?: return ProbeResult.fail(ProbeFailure.IO, "SOCKS: нет ответа CONNECT")
+            if (head[1].toInt() != 0) {
+                // Это ответ SOCKS на конкретный хост, а не «нет сети»:
+                // не помечаем как ROUTE, иначе перебор стратегий
+                // остановится целиком вместо перехода к следующей.
+                return ProbeResult.fail(
+                    ProbeFailure.IO,
+                    "SOCKS: CONNECT код ${head[1].toInt() and 0xff}"
+                )
+            }
+            val atyp = head[3].toInt() and 0xff
+            val addrLen = when (atyp) {
+                1 -> 4
+                4 -> 16
+                3 -> {
+                    val length = readFully(input, 1)
+                        ?: return ProbeResult.fail(ProbeFailure.IO, "SOCKS: нет длины адреса")
+                    length[0].toInt() and 0xff
+                }
+                else -> return ProbeResult.fail(
+                    ProbeFailure.IO,
+                    "SOCKS: неизвестный тип адреса $atyp"
+                )
+            }
+            if (addrLen > 0 && readFully(input, addrLen) == null) {
+                return ProbeResult.fail(ProbeFailure.IO, "SOCKS: нет адреса")
+            }
+            if (readFully(input, 2) == null) {
+                return ProbeResult.fail(ProbeFailure.IO, "SOCKS: нет порта")
+            }
+
+            val factory = javax.net.ssl.SSLContext.getDefault().socketFactory
+            ssl = factory.createSocket(raw, host, port, true) as SSLSocket
+            ssl.soTimeout = timeoutMs
+            ssl.sslParameters = ssl.sslParameters.apply {
+                endpointIdentificationAlgorithm = "HTTPS"
+            }
+            ssl.startHandshake()
+
+            if (path == null) {
+                AppLog.d(TAG, "SOCKS-host TLS probe $host:$port -> OK")
+                return ProbeResult.ok()
+            }
+
+            val requestText = "GET $path HTTP/1.1\r\n" +
+                "Host: $host\r\n" +
+                "User-Agent: ZapretByeDPI-check\r\n" +
+                "Accept: */*\r\n" +
+                "Connection: close\r\n\r\n"
+            ssl.outputStream.write(requestText.toByteArray(Charsets.ISO_8859_1))
+            ssl.outputStream.flush()
+
+            val response = readHttpHead(ssl, maxBytes = 2048)
+            if (response.isEmpty()) {
+                return ProbeResult.fail(
+                    ProbeFailure.NO_DATA,
+                    "SOCKS-host: нет ответа после рукопожатия"
+                )
+            }
+            val code = parseStatusCode(String(response, Charsets.ISO_8859_1))
+                ?: return ProbeResult.fail(
+                    ProbeFailure.NO_DATA,
+                    "SOCKS-host: ответ не похож на HTTP"
+                )
+            AppLog.d(TAG, "SOCKS-host HTTP probe $host:$port$path -> HTTP $code")
+            return ProbeResult.ok(code)
+        } catch (t: Throwable) {
+            val failure = classifyProbeFailure(t)
+            AppLog.d(
+                TAG,
+                "SOCKS-host probe $host:$port failed: " +
+                    "${failure.failure} ${t.javaClass.simpleName}: ${t.message}"
+            )
+            return failure
+        } finally {
+            try {
+                ssl?.close()
+            } catch (_: IOException) {
+            }
+            try {
+                raw?.close()
+            } catch (_: IOException) {
+            }
+        }
+    }
+
+    private fun readFully(input: java.io.InputStream, size: Int): ByteArray? {
+        val buffer = ByteArray(size)
+        var offset = 0
+        while (offset < size) {
+            val read = input.read(buffer, offset, size - offset)
+            if (read <= 0) return null
+            offset += read
+        }
+        return buffer
+    }
+
+    /**
      * Более строгая проверка, чем [probeTlsResult]: после TLS-рукопожатия
      * реально запрашивает страницу и требует, чтобы пришли данные.
      *
